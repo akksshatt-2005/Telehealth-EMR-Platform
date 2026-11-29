@@ -883,77 +883,6 @@ export default function App() {
   });
   const [showPastVisitsDrawer, setShowPastVisitsDrawer] = useState(false);
   const [showPastVisitsModal, setShowPastVisitsModal] = useState(false);
-
-  // Draggable & Persistent Position for Floating Previous Prescriptions Button
-  const [prevRxBtnPos, setPrevRxBtnPos] = useState(() => {
-    try {
-      const saved = localStorage.getItem('prevRxBtnPos');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (typeof parsed.x === 'number' && typeof parsed.y === 'number') {
-          return parsed;
-        }
-      }
-    } catch (e) {}
-    return null;
-  });
-
-  const isDraggingPrevRxBtnRef = useRef(false);
-  const dragStartPosRef = useRef({ mouseX: 0, mouseY: 0, elemX: 0, elemY: 0, hasMoved: false });
-  const prevRxBtnRef = useRef(null);
-
-  const handlePrevRxBtnPointerDown = (e) => {
-    if (e.button !== undefined && e.button !== 0) return;
-    const elem = prevRxBtnRef.current;
-    if (!elem) return;
-    const rect = elem.getBoundingClientRect();
-
-    dragStartPosRef.current = {
-      mouseX: e.clientX,
-      mouseY: e.clientY,
-      elemX: rect.left,
-      elemY: rect.top,
-      hasMoved: false
-    };
-    isDraggingPrevRxBtnRef.current = true;
-
-    const handlePointerMove = (moveEvt) => {
-      if (!isDraggingPrevRxBtnRef.current) return;
-      const dx = moveEvt.clientX - dragStartPosRef.current.mouseX;
-      const dy = moveEvt.clientY - dragStartPosRef.current.mouseY;
-
-      if (Math.abs(dx) > 4 || Math.abs(dy) > 4) {
-        dragStartPosRef.current.hasMoved = true;
-      }
-
-      const btnW = elem.offsetWidth || 220;
-      const btnH = elem.offsetHeight || 44;
-      const newX = Math.max(8, Math.min(window.innerWidth - btnW - 8, dragStartPosRef.current.elemX + dx));
-      const newY = Math.max(8, Math.min(window.innerHeight - btnH - 8, dragStartPosRef.current.elemY + dy));
-
-      setPrevRxBtnPos({ x: newX, y: newY });
-    };
-
-    const handlePointerUp = () => {
-      isDraggingPrevRxBtnRef.current = false;
-      window.removeEventListener('pointermove', handlePointerMove);
-      window.removeEventListener('pointerup', handlePointerUp);
-
-      if (dragStartPosRef.current.hasMoved) {
-        setPrevRxBtnPos(currentPos => {
-          if (currentPos) {
-            try {
-              localStorage.setItem('prevRxBtnPos', JSON.stringify(currentPos));
-            } catch (e) {}
-          }
-          return currentPos;
-        });
-      }
-    };
-
-    window.addEventListener('pointermove', handlePointerMove);
-    window.addEventListener('pointerup', handlePointerUp);
-  };
   const [loadingOfflineRx, setLoadingOfflineRx] = useState(false);
   const [selectedOfflineRxId, setSelectedOfflineRxId] = useState(null);
   const [originalConsultDate, setOriginalConsultDate] = useState('');
@@ -7194,8 +7123,8 @@ export default function App() {
               }}
             >
               {/* Header Controls */}
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.8rem', fontWeight: 800, color: '#0f766e' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.8rem', fontWeight: 800, color: '#0f766e', flexWrap: 'wrap' }}>
                   <span>📜 Pre-Printed Letterhead</span>
                   {offlineLayout.useLetterhead && (
                     <span 
@@ -7207,7 +7136,75 @@ export default function App() {
                   )}
                 </div>
 
-                <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center' }}>
+                <div style={{ display: 'flex', gap: '0.45rem', alignItems: 'center' }}>
+                  {/* Fixed Top Previous Prescriptions Trigger with Notification Badge */}
+                  {(() => {
+                    const cleanFormRef = (offlineForm.referenceId || '').replace(/^ref-?/i, '').trim().toLowerCase();
+                    const cleanFormName = (offlineForm.patientName || '').trim().toLowerCase();
+                    const cleanFormPhone = (offlineForm.patientPhone || '').trim();
+
+                    const pastVisits = (offlineRxList || []).filter(r => {
+                      if (!cleanFormName && !cleanFormPhone && !cleanFormRef) return false;
+                      const rRef = (r.referenceId || r.reference_id || '').replace(/^ref-?/i, '').trim().toLowerCase();
+                      const rName = (r.patientName || '').trim().toLowerCase();
+                      const rPhone = (r.patientPhone || '').trim();
+
+                      const matchRef = cleanFormRef && rRef && cleanFormRef === rRef;
+                      const matchPhoneAndName = cleanFormPhone && rPhone && cleanFormPhone === rPhone && cleanFormName && rName && cleanFormName === rName;
+                      const matchName = cleanFormName && rName && cleanFormName === rName;
+
+                      return matchRef || matchPhoneAndName || matchName;
+                    });
+
+                    return (
+                      <button
+                        type="button"
+                        onClick={() => setShowPastVisitsModal(true)}
+                        className="no-print"
+                        style={{
+                          backgroundColor: '#0f766e',
+                          color: '#ffffff',
+                          border: '1.5px solid #2dd4bf',
+                          borderRadius: '20px',
+                          padding: '0.32rem 0.85rem',
+                          fontSize: '0.76rem',
+                          fontWeight: 800,
+                          boxShadow: '0 2px 8px rgba(15,118,110,0.25)',
+                          cursor: 'pointer',
+                          userSelect: 'none',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '0.45rem'
+                        }}
+                        title="Click to view all past prescriptions for this patient"
+                      >
+                        <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+                          <span style={{ fontSize: '1rem', lineHeight: 1 }}>📜</span>
+                          {pastVisits.length > 0 && (
+                            <span style={{
+                              position: 'absolute',
+                              top: '-7px',
+                              right: '-9px',
+                              backgroundColor: '#e11d48',
+                              color: '#ffffff',
+                              fontSize: '0.62rem',
+                              fontWeight: 900,
+                              borderRadius: '9999px',
+                              padding: '0.08rem 0.32rem',
+                              lineHeight: 1,
+                              boxShadow: '0 2px 5px rgba(225,29,72,0.45)',
+                              border: '1.5px solid #ffffff',
+                              pointerEvents: 'none'
+                            }}>
+                              {pastVisits.length}
+                            </span>
+                          )}
+                        </div>
+                        <span>Previous Prescriptions</span>
+                      </button>
+                    );
+                  })()}
+
                   {/* Zoom Controls */}
                   <div style={{ display: 'flex', alignItems: 'center', backgroundColor: '#ffffff', border: '1px solid #cbd5e1', borderRadius: '6px', padding: '0.15rem 0.35rem', gap: '0.25rem' }}>
                     <button 
@@ -8905,90 +8902,6 @@ export default function App() {
           </div>
         </div>
       )}
-
-      {/* Floating Movable Previous Prescriptions Trigger with Notification Badge */}
-      {dashboardView === 'offline-rx' && (() => {
-        const cleanFormRef = (offlineForm.referenceId || '').replace(/^ref-?/i, '').trim().toLowerCase();
-        const cleanFormName = (offlineForm.patientName || '').trim().toLowerCase();
-        const cleanFormPhone = (offlineForm.patientPhone || '').trim();
-
-        const pastVisits = (offlineRxList || []).filter(r => {
-          if (!cleanFormName && !cleanFormPhone && !cleanFormRef) return false;
-          const rRef = (r.referenceId || r.reference_id || '').replace(/^ref-?/i, '').trim().toLowerCase();
-          const rName = (r.patientName || '').trim().toLowerCase();
-          const rPhone = (r.patientPhone || '').trim();
-
-          const matchRef = cleanFormRef && rRef && cleanFormRef === rRef;
-          const matchPhoneAndName = cleanFormPhone && rPhone && cleanFormPhone === rPhone && cleanFormName && rName && cleanFormName === rName;
-          const matchName = cleanFormName && rName && cleanFormName === rName;
-
-          return matchRef || matchPhoneAndName || matchName;
-        });
-
-        return (
-          <button
-            ref={prevRxBtnRef}
-            type="button"
-            onPointerDown={handlePrevRxBtnPointerDown}
-            onClick={() => {
-              if (dragStartPosRef.current.hasMoved) return;
-              setShowPastVisitsModal(true);
-            }}
-            className="no-print"
-            style={{
-              position: 'fixed',
-              left: prevRxBtnPos ? `${prevRxBtnPos.x}px` : 'auto',
-              top: prevRxBtnPos ? `${prevRxBtnPos.y}px` : 'auto',
-              right: prevRxBtnPos ? 'auto' : '1.5rem',
-              bottom: prevRxBtnPos ? 'auto' : '1.5rem',
-              backgroundColor: '#0f766e',
-              color: '#ffffff',
-              border: '2px solid #2dd4bf',
-              borderRadius: '30px',
-              padding: '0.6rem 1.25rem',
-              fontSize: '0.84rem',
-              fontWeight: 800,
-              boxShadow: isDraggingPrevRxBtnRef.current
-                ? '0 16px 36px rgba(15,118,110,0.55)'
-                : '0 8px 24px rgba(15,118,110,0.35)',
-              cursor: isDraggingPrevRxBtnRef.current ? 'grabbing' : 'grab',
-              userSelect: 'none',
-              touchAction: 'none',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.65rem',
-              zIndex: 9999,
-              transition: isDraggingPrevRxBtnRef.current ? 'none' : 'box-shadow 0.15s ease'
-            }}
-            title="Drag to reposition anywhere · Click to view all past prescriptions"
-          >
-            <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-              <span style={{ fontSize: '1.25rem', lineHeight: 1 }}>📜</span>
-              {pastVisits.length > 0 && (
-                <span style={{
-                  position: 'absolute',
-                  top: '-8px',
-                  right: '-10px',
-                  backgroundColor: '#e11d48',
-                  color: '#ffffff',
-                  fontSize: '0.68rem',
-                  fontWeight: 900,
-                  borderRadius: '9999px',
-                  padding: '0.1rem 0.38rem',
-                  lineHeight: 1,
-                  boxShadow: '0 2px 6px rgba(225,29,72,0.5)',
-                  border: '1.5px solid #ffffff',
-                  pointerEvents: 'none'
-                }}>
-                  {pastVisits.length}
-                </span>
-              )}
-            </div>
-            <span>Previous Prescriptions</span>
-            <span style={{ fontSize: '0.7rem', opacity: 0.7, marginLeft: '-0.2rem' }}>⋮⋮</span>
-          </button>
-        );
-      })()}
 
       {/* =========================================================================
           FULL-SCREEN BLURRED OVERLAY MODAL FOR PREVIOUS PRESCRIPTIONS
