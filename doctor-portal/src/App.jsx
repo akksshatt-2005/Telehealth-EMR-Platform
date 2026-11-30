@@ -1229,6 +1229,15 @@ export default function App() {
   }, [medicinesList, tempMed?.name]);
 
   const [loadingMedicines, setLoadingMedicines] = useState(false);
+
+  // Keep keyboard-highlighted medicine item scrolled into view inside dropdown
+  useEffect(() => {
+    if (activeSearchIndex !== 999 || !medDropdownRef.current) return;
+    const itemEl = medDropdownRef.current.children[medHighlightedIndex];
+    if (itemEl && typeof itemEl.scrollIntoView === 'function') {
+      itemEl.scrollIntoView({ block: 'nearest' });
+    }
+  }, [medHighlightedIndex, activeSearchIndex, filteredMeds.length]);
   const [activeSidebarTab, setActiveSidebarTab] = useState('prescriptions'); // 'prescriptions' or 'inventory'
   const [newMedForm, setNewMedForm] = useState({ name: '', composition: '', dosage: '' });
   const [editingMedId, setEditingMedId] = useState(null);
@@ -3154,18 +3163,50 @@ export default function App() {
     }
   };
 
+  // Expand shorthand frequency codes (e.g. bff/bbf, 100, 101, 001, 111, sos)
+  const expandFrequencyShorthand = (raw) => {
+    if (!raw || typeof raw !== 'string') return '';
+    const trimmed = raw.trim();
+    const key = trimmed.toLowerCase().replace(/\s+/g, '');
+    const map = {
+      'bbf': '1-0-0 (सुबह नाश्ते से पहले खाली पेट)',
+      'bff': '1-0-0 (सुबह नाश्ते से पहले खाली पेट)',
+      '100': '1-0-0 (सुबह नाश्ते के बाद)',
+      '1-0-0': '1-0-0 (सुबह नाश्ते के बाद)',
+      'od': '1-0-0 (सुबह नाश्ते के बाद)',
+      '101': '1-0-1 (सुबह-रात भोजन के बाद)',
+      '1-0-1': '1-0-1 (सुबह-रात भोजन के बाद)',
+      'bd': '1-0-1 (सुबह-रात भोजन के बाद)',
+      '001': '0-0-1 (रात को सोने से पहले)',
+      '0-0-1': '0-0-1 (रात को सोने से पहले)',
+      'hs': '0-0-1 (रात को सोने से पहले)',
+      '111': '1-1-1 (सुबह-दोपहर-रात)',
+      '1-1-1': '1-1-1 (सुबह-दोपहर-रात)',
+      'tds': '1-1-1 (सुबह-दोपहर-रात)',
+      '010': '0-1-0 (दोपहर भोजन के बाद)',
+      '0-1-0': '0-1-0 (दोपहर भोजन के बाद)',
+      'sos': 'SOS (आवश्यकता पड़ने पर)'
+    };
+    return map[key] || trimmed;
+  };
+
   // Add medicine to current offline prescription AND auto-save/sync to medicine database
-  const handleAddMedicineToRx = async () => {
+  const handleAddMedicineToRx = async (overrideFrequency = null) => {
     if (!tempMed || !tempMed.name || typeof tempMed.name !== 'string' || !tempMed.name.trim()) {
       alert('Please fill in the Medicine Name before adding.');
       return;
     }
 
+    const rawFreq = typeof overrideFrequency === 'string'
+      ? overrideFrequency
+      : (tempMed.frequency && typeof tempMed.frequency === 'string' ? tempMed.frequency : '');
+    const finalFreq = expandFrequencyShorthand(rawFreq);
+
     const medToAdd = {
       name: tempMed.name.trim(),
       composition: tempMed.composition && typeof tempMed.composition === 'string' ? tempMed.composition.trim() : '',
       dosage: tempMed.dosage && typeof tempMed.dosage === 'string' ? tempMed.dosage.trim() : '',
-      frequency: tempMed.frequency && typeof tempMed.frequency === 'string' ? tempMed.frequency.trim() : ''
+      frequency: finalFreq
     };
 
     // Immediately add to offline prescription for responsive UI
@@ -6625,9 +6666,55 @@ export default function App() {
                       onChange={e => {
                         const val = e.target.value;
                         setTempMed(prev => ({ ...prev, name: val }));
+                        setMedHighlightedIndex(0);
                         setActiveSearchIndex(999);
                       }}
-                      onFocus={() => setActiveSearchIndex(999)}
+                      onFocus={() => {
+                        setMedHighlightedIndex(0);
+                        setActiveSearchIndex(999);
+                      }}
+                      onBlur={() => {
+                        setTimeout(() => setActiveSearchIndex(prev => (prev === 999 ? null : prev)), 150);
+                      }}
+                      onKeyDown={e => {
+                        const isDropdownOpen = activeSearchIndex === 999 && tempMed.name && filteredMeds.length > 0;
+                        if (e.key === 'ArrowDown') {
+                          if (filteredMeds.length > 0) {
+                            e.preventDefault();
+                            if (activeSearchIndex !== 999) setActiveSearchIndex(999);
+                            setMedHighlightedIndex(prev => (prev + 1) % filteredMeds.length);
+                          }
+                        } else if (e.key === 'ArrowUp') {
+                          if (filteredMeds.length > 0) {
+                            e.preventDefault();
+                            if (activeSearchIndex !== 999) setActiveSearchIndex(999);
+                            setMedHighlightedIndex(prev => (prev - 1 + filteredMeds.length) % filteredMeds.length);
+                          }
+                        } else if (e.key === 'Escape') {
+                          setActiveSearchIndex(null);
+                        } else if (e.key === 'Enter') {
+                          e.preventDefault();
+                          if (isDropdownOpen) {
+                            const selected = filteredMeds[medHighlightedIndex] || filteredMeds[0];
+                            if (selected) {
+                              setTempMed({
+                                name: selected.name,
+                                composition: selected.composition || '',
+                                dosage: selected.dosage || '1 Tab',
+                                frequency: selected.timing || detectSmartDrugTiming(selected.name, selected.composition, rxInstructionLanguage) || '1-0-0 (सुबह नाश्ते के बाद)'
+                              });
+                              setActiveSearchIndex(null);
+                              setTimeout(() => {
+                                medFrequencyInputRef.current?.focus();
+                                medFrequencyInputRef.current?.select();
+                              }, 20);
+                            }
+                          } else if (tempMed.name && tempMed.name.trim()) {
+                            medFrequencyInputRef.current?.focus();
+                            medFrequencyInputRef.current?.select();
+                          }
+                        }
+                      }}
                     />
                     {/* Medicine Autocomplete Dropdown */}
                     {Boolean(activeSearchIndex === 999 && tempMed.name && filteredMeds.length > 0) && (
@@ -6647,26 +6734,40 @@ export default function App() {
                           overflowY: 'auto'
                         }}
                       >
-                        {filteredMeds.map((m, idx) => (
-                          <div 
-                            key={m.id || idx}
-                            onClick={() => {
-                              setTempMed({
-                                name: m.name,
-                                composition: m.composition || '',
-                                dosage: m.dosage || '1 Tab',
-                                frequency: m.timing || '1-0-0 सुबह नाश्ते के बाद'
-                              });
-                              setActiveSearchIndex(null);
-                            }}
-                            style={{ padding: '0.4rem 0.6rem', cursor: 'pointer', fontSize: '0.8rem', borderBottom: '1px solid #f1f5f9' }}
-                            onMouseEnter={e => e.currentTarget.style.backgroundColor = '#f0fdfa'}
-                            onMouseLeave={e => e.currentTarget.style.backgroundColor = 'transparent'}
-                          >
-                            <strong>{m.name}</strong>
-                            {m.composition && <span style={{ color: '#b91c1c', fontSize: '0.72rem', marginLeft: '0.4rem', fontStyle: 'italic' }}>({m.composition})</span>}
-                          </div>
-                        ))}
+                        {filteredMeds.map((m, idx) => {
+                          const isHighlighted = medHighlightedIndex === idx;
+                          return (
+                            <div 
+                              key={m.id || idx}
+                              onMouseDown={e => {
+                                e.preventDefault();
+                                setTempMed({
+                                  name: m.name,
+                                  composition: m.composition || '',
+                                  dosage: m.dosage || '1 Tab',
+                                  frequency: m.timing || detectSmartDrugTiming(m.name, m.composition, rxInstructionLanguage) || '1-0-0 (सुबह नाश्ते के बाद)'
+                                });
+                                setActiveSearchIndex(null);
+                                setTimeout(() => {
+                                  medFrequencyInputRef.current?.focus();
+                                  medFrequencyInputRef.current?.select();
+                                }, 20);
+                              }}
+                              onMouseEnter={() => setMedHighlightedIndex(idx)}
+                              style={{
+                                padding: '0.45rem 0.65rem',
+                                cursor: 'pointer',
+                                fontSize: '0.8rem',
+                                borderBottom: '1px solid #f1f5f9',
+                                backgroundColor: isHighlighted ? '#ecfdf5' : 'transparent',
+                                borderLeft: isHighlighted ? '3px solid #0f766e' : '3px solid transparent'
+                              }}
+                            >
+                              <strong>{m.name}</strong>
+                              {m.composition && <span style={{ color: '#b91c1c', fontSize: '0.72rem', marginLeft: '0.4rem', fontStyle: 'italic' }}>({m.composition})</span>}
+                            </div>
+                          );
+                        })}
                       </div>
                     )}
                   </div>
@@ -6693,6 +6794,13 @@ export default function App() {
                       placeholder="1 tablet"
                       value={tempMed.dosage}
                       onChange={e => setTempMed(prev => ({ ...prev, dosage: e.target.value }))}
+                      onKeyDown={e => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          medFrequencyInputRef.current?.focus();
+                          medFrequencyInputRef.current?.select();
+                        }
+                      }}
                     />
                   </div>
                   <div>
@@ -6704,11 +6812,18 @@ export default function App() {
                       placeholder="1-0-0 (सुबह खाली पेट)"
                       value={tempMed.frequency}
                       onChange={e => setTempMed(prev => ({ ...prev, frequency: e.target.value }))}
+                      onKeyDown={e => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          const expanded = expandFrequencyShorthand(tempMed.frequency);
+                          handleAddMedicineToRx(expanded);
+                        }
+                      }}
                     />
                   </div>
                   <button
                     type="button"
-                    onClick={handleAddMedicineToRx}
+                    onClick={() => handleAddMedicineToRx()}
                     style={{
                       height: '35px',
                       backgroundColor: '#0f766e',
