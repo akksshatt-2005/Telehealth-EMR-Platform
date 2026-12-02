@@ -31,11 +31,11 @@ const getFollowUpRelativeDays = (followUpStr, consultDateStr) => {
     const targetStr = String(followUpStr).split('T')[0];
     const [tY, tM, tD] = targetStr.split('-').map(Number);
     if (!bY || !bM || !bD || !tY || !tM || !tD) return '';
-    
+
     const baseUtc = Date.UTC(bY, bM - 1, bD);
     const targetUtc = Date.UTC(tY, tM - 1, tD);
     const diffDays = Math.round((targetUtc - baseUtc) / (1000 * 60 * 60 * 24));
-    
+
     if (diffDays === 0) return 'Follow up Today';
     if (diffDays === 1) return 'Follow up Tomorrow (1 day)';
     if (diffDays > 1) {
@@ -112,13 +112,13 @@ const isMockRxId = (id) => {
   if (!id) return false;
   const s = String(id);
   return s.startsWith('rx-shaheen-') ||
-         s.startsWith('rx-amir-') ||
-         s.startsWith('rx-sakina-') ||
-         s.startsWith('rx-munni-') ||
-         s.startsWith('rx-peeyush-') ||
-         s.startsWith('rx-shabana-') ||
-         s.startsWith('sample-') ||
-         (s.startsWith('rx-naseem-') && (s === 'rx-naseem-4' || s === 'rx-naseem-3' || s === 'rx-naseem-2'));
+    s.startsWith('rx-amir-') ||
+    s.startsWith('rx-sakina-') ||
+    s.startsWith('rx-munni-') ||
+    s.startsWith('rx-peeyush-') ||
+    s.startsWith('rx-shabana-') ||
+    s.startsWith('sample-') ||
+    (s.startsWith('rx-naseem-') && (s === 'rx-naseem-4' || s === 'rx-naseem-3' || s === 'rx-naseem-2'));
 };
 
 const deduplicatePrescriptions = (list) => {
@@ -205,7 +205,7 @@ const ALL_FONTS = [
   { name: 'Outfit', category: 'Sans-serif' },
   { name: 'Manrope', category: 'Sans-serif' },
   { name: 'Fira Sans', category: 'Sans-serif' },
-  
+
   // Serif
   { name: 'Playfair Display', category: 'Serif' },
   { name: 'Merriweather', category: 'Serif' },
@@ -220,14 +220,14 @@ const ALL_FONTS = [
   { name: 'Cinzel', category: 'Serif' },
   { name: 'Domine', category: 'Serif' },
   { name: 'Georgia', category: 'Serif' },
-  
+
   // Monospace
   { name: 'Fira Code', category: 'Monospace' },
   { name: 'Source Code Pro', category: 'Monospace' },
   { name: 'Inconsolata', category: 'Monospace' },
   { name: 'Courier Prime', category: 'Monospace' },
   { name: 'Share Tech Mono', category: 'Monospace' },
-  
+
   // Handwriting / Script
   { name: 'Dancing Script', category: 'Handwriting' },
   { name: 'Pacifico', category: 'Handwriting' },
@@ -235,6 +235,104 @@ const ALL_FONTS = [
   { name: 'Great Vibes', category: 'Handwriting' },
   { name: 'Sacramento', category: 'Handwriting' },
   { name: 'Satisfy', category: 'Handwriting' },
+];
+
+const DEFAULT_DIAGNOSIS_TEMPLATES = [
+  {
+    id: 'anxiety',
+    category: 'Anxiety & Panic',
+    icon: '⚡',
+    diagnoses: [
+      'Generalized Anxiety Disorder (GAD)',
+      'Panic Disorder',
+      'Panic Disorder with Agoraphobia',
+      'Social Anxiety Disorder',
+      'Mixed Anxiety & Depressive Disorder',
+      'Adjustment Disorder with Anxiety',
+      'Acute Stress Reaction',
+      'Post-Traumatic Stress Disorder (PTSD)'
+    ]
+  },
+  {
+    id: 'mood',
+    category: 'Mood & Depression',
+    icon: '🌧️',
+    diagnoses: [
+      'Major Depressive Disorder (MDD)',
+      'Mild Depressive Episode',
+      'Moderate Depressive Episode with Somatic Syndrome',
+      'Recurrent Depressive Disorder (RDD)',
+      'Dysthymia / Persistent Depressive Disorder',
+      'Bipolar Affective Disorder (BPAD) - Mania',
+      'Bipolar Affective Disorder (BPAD) - Depression',
+      'Postpartum Depression'
+    ]
+  },
+  {
+    id: 'headache',
+    category: 'Headache & Migraine',
+    icon: '🤕',
+    diagnoses: [
+      'Episodic Migraine without Aura',
+      'Migraine with Aura',
+      'Chronic Migraine',
+      'Tension-Type Headache (TTH)',
+      'Cluster Headache',
+      'Vertigo / Vestibular Migraine',
+      'Cervicogenic Headache'
+    ]
+  },
+  {
+    id: 'sleep_ocd',
+    category: 'Sleep, OCD & Somatoform',
+    icon: '🌙',
+    diagnoses: [
+      'Primary Insomnia',
+      'Chronic Insomnia Disorder',
+      'Obsessive-Compulsive Disorder (OCD)',
+      'Somatoform Pain Disorder',
+      'Somatization Disorder',
+      'Dissociative / Conversion Disorder',
+      'Irritable Bowel Syndrome (Functional / Stress-induced)'
+    ]
+  },
+  {
+    id: 'neuro_psych',
+    category: 'Neuro & Psychosis',
+    icon: '🧠',
+    diagnoses: [
+      'Schizophrenia',
+      'Acute & Transient Psychotic Disorder',
+      'Delusional Disorder',
+      'Epilepsy / Seizure Disorder',
+      'Neuropathic Pain / Peripheral Neuropathy',
+      'Dementia / Cognitive Decline',
+      'Parkinsonism / Essential Tremor',
+      'ADHD (Attention-Deficit / Hyperactivity Disorder)'
+    ]
+  },
+  {
+    id: 'deaddiction',
+    category: 'De-addiction & General',
+    icon: '🛡️',
+    diagnoses: [
+      'Alcohol Use Disorder / Dependence',
+      'Alcohol Withdrawal Syndrome',
+      'Nicotine / Tobacco Dependence',
+      'Opioid Dependence Syndrome',
+      'Cannabis Use Disorder',
+      'Cervical Spondylosis',
+      'Acute Lumbosacral Muscular Strain',
+      'Psychosexual Dysfunction / Erectile Dysfunction'
+    ]
+  }
+];
+
+const COMPLAINT_QUICK_BUNDLES = [
+  { label: 'Migraine Triad', items: ['Throbbing / Pulsating headache', 'Photophobia (Light sensitivity)', 'Nausea / Vomiting tendency'] },
+  { label: 'Panic Episode', items: ['Palpitations / Fast heartbeat', 'Shortness of breath / Choking feeling', 'Panic episodes / Sudden fear', 'Restlessness & inability to relax'] },
+  { label: 'Depressive Triad', items: ['Persistent low mood / Sadness', 'Loss of interest in activities (Anhedonia)', 'Fatigue & lack of energy / Lethargy', 'Non-refreshing / Disturbed sleep'] },
+  { label: 'Sleep Onset', items: ['Difficulty falling asleep (Delayed onset)', 'Negative & overthinking thoughts', 'Daytime drowsiness / Fatigue'] }
 ];
 
 const DEFAULT_SYMPTOM_TEMPLATES = [
@@ -572,7 +670,7 @@ export default function App() {
         const parsed = JSON.parse(saved);
         if (!parsed.name || String(parsed.name).toLowerCase().includes('undefined') || String(parsed.name).toLowerCase().includes('null')) {
           parsed.name = parsed.role === 'RECEPTIONIST' ? 'Front Desk / Reception' : 'Dr. Priyadarshi Srivastava';
-          try { localStorage.setItem('doc_user', JSON.stringify(parsed)); } catch (e) {}
+          try { localStorage.setItem('doc_user', JSON.stringify(parsed)); } catch (e) { }
         }
         return parsed;
       }
@@ -889,7 +987,7 @@ export default function App() {
   const [isSavingOfflineRx, setIsSavingOfflineRx] = useState(false);
   const isSavingOfflineRxRef = useRef(false);
   const isPrintingRxRef = useRef(false);
-  
+
   const [rxSearchQuery, setRxSearchQuery] = useState('');
   const [expandedRxHistoryIds, setExpandedRxHistoryIds] = useState(new Set());
   const [quickLookupQuery, setQuickLookupQuery] = useState('');
@@ -978,7 +1076,7 @@ export default function App() {
       gain.connect(ctx.destination);
       osc.start();
       osc.stop(ctx.currentTime + 0.36);
-    } catch (e) {}
+    } catch (e) { }
   };
 
   // State for tracking seen patient IDs in Today's Queue (for notification badges)
@@ -988,7 +1086,7 @@ export default function App() {
       if (saved) {
         return new Set(JSON.parse(saved));
       }
-    } catch (e) {}
+    } catch (e) { }
     const initialList = opdQueue || [];
     return new Set(initialList.map(p => String(p.id)));
   });
@@ -1017,7 +1115,7 @@ export default function App() {
         if (changed) {
           try {
             localStorage.setItem('seen_queue_patient_ids', JSON.stringify(Array.from(next)));
-          } catch (e) {}
+          } catch (e) { }
           return next;
         }
         return prev;
@@ -1051,7 +1149,7 @@ export default function App() {
             }
             setOpdQueue(todayOnly);
           }
-        } catch (err) {}
+        } catch (err) { }
       }
     };
     window.addEventListener('storage', handleStorageChange);
@@ -1082,7 +1180,7 @@ export default function App() {
       const next = { ...prev, [key]: val };
       try {
         localStorage.setItem(`${key}Offline`, typeof val === 'object' ? JSON.stringify(val) : val);
-      } catch (e) {}
+      } catch (e) { }
       return next;
     });
   };
@@ -1104,8 +1202,8 @@ export default function App() {
     if (manualScale !== null) return manualScale;
 
     // Based on actual available space: 1 to 9 medicines easily fit at 94%
-    if (medCount <= 9) return 0.94; 
-    if (medCount <= 12) return 0.88; 
+    if (medCount <= 9) return 0.94;
+    if (medCount <= 12) return 0.88;
     return 0.80; // 13+ medicines
   }, [manualScale, medCount]);
 
@@ -1203,13 +1301,13 @@ export default function App() {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed) && parsed.length > 0) return parsed;
       }
-    } catch (e) {}
+    } catch (e) { }
     return SAMPLE_DOCTOR_MEDICINES;
   });
   const [medSidebarSearch, setMedSidebarSearch] = useState('');
   const [showAddMedModal, setShowAddMedModal] = useState(false);
   const [quickNewMed, setQuickNewMed] = useState({ name: '', composition: '', dosage: '', timing: '' });
-  
+
   // Memoized filtered medicines for rapid autocomplete keyboard search
   const filteredMeds = useMemo(() => {
     try {
@@ -1324,9 +1422,9 @@ export default function App() {
             <span>Page Width</span>
             <span style={{ fontWeight: 800, color: '#0f172a' }}>{offlineLayout.pageWidth}px</span>
           </label>
-          <input 
+          <input
             type="range" min="600" max="1000" step="10"
-            value={offlineLayout.pageWidth} 
+            value={offlineLayout.pageWidth}
             onChange={e => updateOfflineLayout('pageWidth', parseInt(e.target.value))}
             style={{ width: '100%', accentColor: '#2563eb', cursor: 'pointer' }}
           />
@@ -1336,9 +1434,9 @@ export default function App() {
             <span>Page Height</span>
             <span style={{ fontWeight: 800, color: '#0f172a' }}>{offlineLayout.pageHeight}px</span>
           </label>
-          <input 
+          <input
             type="range" min="900" max="1400" step="10"
-            value={offlineLayout.pageHeight} 
+            value={offlineLayout.pageHeight}
             onChange={e => updateOfflineLayout('pageHeight', parseInt(e.target.value))}
             style={{ width: '100%', accentColor: '#2563eb', cursor: 'pointer' }}
           />
@@ -1394,9 +1492,9 @@ export default function App() {
             <span>Font Size (Base)</span>
             <span style={{ fontWeight: 800, color: '#0f172a' }}>{offlineLayout.fontSize}px</span>
           </label>
-          <input 
+          <input
             type="range" min="10" max="18" step="1"
-            value={offlineLayout.fontSize} 
+            value={offlineLayout.fontSize}
             onChange={e => updateOfflineLayout('fontSize', parseInt(e.target.value))}
             style={{ width: '100%', accentColor: '#2563eb', cursor: 'pointer' }}
           />
@@ -1410,9 +1508,9 @@ export default function App() {
             <span>Margins (Padding)</span>
             <span style={{ fontWeight: 800, color: '#0f172a' }}>{offlineLayout.marginSize}px</span>
           </label>
-          <input 
+          <input
             type="range" min="15" max="75" step="1"
-            value={offlineLayout.marginSize} 
+            value={offlineLayout.marginSize}
             onChange={e => updateOfflineLayout('marginSize', parseInt(e.target.value))}
             style={{ width: '100%', accentColor: '#2563eb', cursor: 'pointer' }}
           />
@@ -1422,9 +1520,9 @@ export default function App() {
             <span>Row Spacing</span>
             <span style={{ fontWeight: 800, color: '#0f172a' }}>{offlineLayout.rowSpacing}px</span>
           </label>
-          <input 
+          <input
             type="range" min="4" max="24" step="1"
-            value={offlineLayout.rowSpacing} 
+            value={offlineLayout.rowSpacing}
             onChange={e => updateOfflineLayout('rowSpacing', parseInt(e.target.value))}
             style={{ width: '100%', accentColor: '#2563eb', cursor: 'pointer' }}
           />
@@ -1437,7 +1535,7 @@ export default function App() {
       {/* Pre-printed Letterhead Paper Section */}
       <div>
         <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 800, color: '#0f172a', fontSize: '0.84rem', cursor: 'pointer' }}>
-          <input 
+          <input
             type="checkbox"
             checked={offlineLayout.useLetterhead}
             onChange={e => updateOfflineLayout('useLetterhead', e.target.checked)}
@@ -1454,10 +1552,10 @@ export default function App() {
             <span>Header Top Space (Letterhead Space)</span>
             <span style={{ fontWeight: 800, color: '#0f172a' }}>{offlineLayout.letterheadTopMargin}px</span>
           </label>
-          <input 
+          <input
             type="range" min="0" max="400" step="5"
             disabled={!offlineLayout.useLetterhead}
-            value={offlineLayout.letterheadTopMargin} 
+            value={offlineLayout.letterheadTopMargin}
             onChange={e => updateOfflineLayout('letterheadTopMargin', parseInt(e.target.value))}
             style={{ width: '100%', accentColor: '#2563eb', cursor: offlineLayout.useLetterhead ? 'pointer' : 'not-allowed' }}
           />
@@ -1467,10 +1565,10 @@ export default function App() {
             <span>Footer Bottom Space (Letterhead Space)</span>
             <span style={{ fontWeight: 800, color: '#0f172a' }}>{offlineLayout.letterheadBottomMargin}px</span>
           </label>
-          <input 
+          <input
             type="range" min="0" max="350" step="5"
             disabled={!offlineLayout.useLetterhead}
-            value={offlineLayout.letterheadBottomMargin} 
+            value={offlineLayout.letterheadBottomMargin}
             onChange={e => updateOfflineLayout('letterheadBottomMargin', parseInt(e.target.value))}
             style={{ width: '100%', accentColor: '#2563eb', cursor: offlineLayout.useLetterhead ? 'pointer' : 'not-allowed' }}
           />
@@ -1487,7 +1585,7 @@ export default function App() {
       {/* Checkbox: Apply Signature Logo */}
       <div>
         <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 800, color: '#0f172a', fontSize: '0.84rem', cursor: 'pointer' }}>
-          <input 
+          <input
             type="checkbox"
             checked={offlineLayout.showSignature}
             onChange={e => updateOfflineLayout('showSignature', e.target.checked)}
@@ -1504,10 +1602,10 @@ export default function App() {
             <span>Signature Size</span>
             <span style={{ fontWeight: 800, color: '#0f172a' }}>{offlineLayout.signatureSize}px</span>
           </label>
-          <input 
+          <input
             type="range" min="100" max="360" step="2"
             disabled={!offlineLayout.showSignature}
-            value={offlineLayout.signatureSize} 
+            value={offlineLayout.signatureSize}
             onChange={e => updateOfflineLayout('signatureSize', parseInt(e.target.value))}
             style={{ width: '100%', accentColor: '#2563eb', cursor: offlineLayout.showSignature ? 'pointer' : 'not-allowed' }}
           />
@@ -1547,10 +1645,10 @@ export default function App() {
             <span>Signature Shift (Left / Right)</span>
             <span style={{ fontWeight: 800, color: '#0f172a' }}>{offlineLayout.signatureXOffset}px</span>
           </label>
-          <input 
+          <input
             type="range" min="-120" max="120" step="2"
             disabled={!offlineLayout.showSignature}
-            value={offlineLayout.signatureXOffset} 
+            value={offlineLayout.signatureXOffset}
             onChange={e => updateOfflineLayout('signatureXOffset', parseInt(e.target.value))}
             style={{ width: '100%', accentColor: '#2563eb', cursor: offlineLayout.showSignature ? 'pointer' : 'not-allowed' }}
           />
@@ -1560,10 +1658,10 @@ export default function App() {
             <span>Signature Shift (Up / Down)</span>
             <span style={{ fontWeight: 800, color: '#0f172a' }}>{offlineLayout.signatureYOffset}px</span>
           </label>
-          <input 
+          <input
             type="range" min="-120" max="120" step="2"
             disabled={!offlineLayout.showSignature}
-            value={offlineLayout.signatureYOffset} 
+            value={offlineLayout.signatureYOffset}
             onChange={e => updateOfflineLayout('signatureYOffset', parseInt(e.target.value))}
             style={{ width: '100%', accentColor: '#2563eb', cursor: offlineLayout.showSignature ? 'pointer' : 'not-allowed' }}
           />
@@ -1590,8 +1688,85 @@ export default function App() {
     return DEFAULT_SYMPTOM_TEMPLATES;
   });
   const [showSymptomDrawer, setShowSymptomDrawer] = useState(false);
-  const [activeSymptomCat, setActiveSymptomCat] = useState('migraine');
+  const [activeSymptomCat, setActiveSymptomCat] = useState('history');
   const [symptomSearchQuery, setSymptomSearchQuery] = useState('');
+  const [showDiagnosisDrawer, setShowDiagnosisDrawer] = useState(false);
+  const [activeDiagnosisCat, setActiveDiagnosisCat] = useState('history');
+  const [diagnosisSearchQuery, setDiagnosisSearchQuery] = useState('');
+  const symptomCardRef = useRef(null);
+  const diagnosisCardRef = useRef(null);
+  const symptomSearchInputRef = useRef(null);
+  const diagnosisSearchInputRef = useRef(null);
+
+  // Extract frequency-ranked complaints & diagnoses from all saved patient records (offlineRxList)
+  const historicalComplaints = useMemo(() => {
+    const counts = new Map();
+    const displayMap = new Map();
+    (offlineRxList || []).forEach(rx => {
+      if (!rx?.chiefComplaints || typeof rx.chiefComplaints !== 'string') return;
+      const parts = rx.chiefComplaints.split(/[,;\n]+/).map(s => s.trim()).filter(s => s.length >= 2);
+      parts.forEach(part => {
+        const key = part.toLowerCase();
+        counts.set(key, (counts.get(key) || 0) + 1);
+        if (!displayMap.has(key)) displayMap.set(key, part);
+      });
+    });
+    return Array.from(counts.entries())
+      .sort((a, b) => b[1] - a[1])
+      .map(([key, count]) => ({ text: displayMap.get(key), count }))
+      .slice(0, 60);
+  }, [offlineRxList]);
+
+  const historicalDiagnoses = useMemo(() => {
+    const counts = new Map();
+    const displayMap = new Map();
+    (offlineRxList || []).forEach(rx => {
+      if (!rx?.diagnosis || typeof rx.diagnosis !== 'string') return;
+      const raw = rx.diagnosis.trim();
+      if (raw.length >= 2) {
+        const rawKey = raw.toLowerCase();
+        counts.set(rawKey, (counts.get(rawKey) || 0) + 1);
+        if (!displayMap.has(rawKey)) displayMap.set(rawKey, raw);
+      }
+      const parts = raw.split(/[,;\n]+/).map(s => s.trim()).filter(s => s.length >= 2);
+      if (parts.length > 1) {
+        parts.forEach(part => {
+          const key = part.toLowerCase();
+          counts.set(key, (counts.get(key) || 0) + 1);
+          if (!displayMap.has(key)) displayMap.set(key, part);
+        });
+      }
+    });
+    return Array.from(counts.entries())
+      .sort((a, b) => b[1] - a[1])
+      .map(([key, count]) => ({ text: displayMap.get(key), count }))
+      .slice(0, 60);
+  }, [offlineRxList]);
+
+  // Close Complaints / Diagnosis popovers on outside click or Escape
+  useEffect(() => {
+    if (!showSymptomDrawer && !showDiagnosisDrawer) return;
+    const handleOutsideClick = (e) => {
+      if (showSymptomDrawer && symptomCardRef.current && !symptomCardRef.current.contains(e.target)) {
+        setShowSymptomDrawer(false);
+      }
+      if (showDiagnosisDrawer && diagnosisCardRef.current && !diagnosisCardRef.current.contains(e.target)) {
+        setShowDiagnosisDrawer(false);
+      }
+    };
+    const handleEsc = (e) => {
+      if (e.key === 'Escape') {
+        setShowSymptomDrawer(false);
+        setShowDiagnosisDrawer(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutsideClick);
+    document.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('mousedown', handleOutsideClick);
+      document.removeEventListener('keydown', handleEsc);
+    };
+  }, [showSymptomDrawer, showDiagnosisDrawer]);
   const [showSymptomManagerModal, setShowSymptomManagerModal] = useState(false);
   const [managerSelectedCatId, setManagerSelectedCatId] = useState('migraine');
   const [managerNewCategoryName, setManagerNewCategoryName] = useState('');
@@ -1643,6 +1818,57 @@ export default function App() {
     } else {
       items.push(cleanTarget);
       setOfflineForm(prev => ({ ...prev, chiefComplaints: items.join(', ') }));
+    }
+  };
+
+  // Add a multi-symptom clinical bundle without duplicating existing items
+  const applyComplaintBundle = (bundleItems) => {
+    if (!Array.isArray(bundleItems) || bundleItems.length === 0) return;
+    setOfflineForm(prev => {
+      const current = (prev.chiefComplaints || '').trim();
+      const existing = current ? current.split(/[,;\n]+/).map(s => s.trim()).filter(Boolean) : [];
+      const existingLower = new Set(existing.map(s => s.toLowerCase()));
+      bundleItems.forEach(item => {
+        const clean = item.trim();
+        if (clean && !existingLower.has(clean.toLowerCase())) {
+          existing.push(clean);
+          existingLower.add(clean.toLowerCase());
+        }
+      });
+      return { ...prev, chiefComplaints: existing.join(', ') };
+    });
+  };
+
+  // Check if a diagnosis is currently in diagnosis text
+  const isDiagnosisChecked = (diagText) => {
+    if (!offlineForm.diagnosis || !diagText) return false;
+    const current = offlineForm.diagnosis.toLowerCase();
+    const target = diagText.toLowerCase().trim();
+    const parts = current.split(/[,;\n]+/).map(p => p.trim());
+    return parts.some(p => p === target || p.includes(target));
+  };
+
+  // Toggle diagnosis in diagnosis textarea
+  const toggleDiagnosis = (diagText) => {
+    if (!diagText) return;
+    const cleanTarget = diagText.trim();
+    const current = (offlineForm.diagnosis || '').trim();
+
+    if (!current) {
+      setOfflineForm(prev => ({ ...prev, diagnosis: cleanTarget }));
+      return;
+    }
+
+    const items = current.split(/[,;\n]+/).map(s => s.trim()).filter(Boolean);
+    const targetLower = cleanTarget.toLowerCase();
+    const existsIndex = items.findIndex(item => item.toLowerCase() === targetLower);
+
+    if (existsIndex >= 0) {
+      items.splice(existsIndex, 1);
+      setOfflineForm(prev => ({ ...prev, diagnosis: items.join(', ') }));
+    } else {
+      items.push(cleanTarget);
+      setOfflineForm(prev => ({ ...prev, diagnosis: items.join(', ') }));
     }
   };
 
@@ -1861,7 +2087,7 @@ export default function App() {
                 };
                 jitsiApiInstance = new window.JitsiMeetExternalAPI(data.domain, options);
                 jitsiApiRef.current = jitsiApiInstance;
-                
+
                 jitsiApiInstance.addEventListener('videoConferenceLeft', () => {
                   endConsultationSilently();
                 });
@@ -1955,13 +2181,13 @@ export default function App() {
               });
             }
           }
-        } catch (e) {}
+        } catch (e) { }
 
         merged.sort((a, b) => (a.token_number || 0) - (b.token_number || 0));
         setOpdQueue(merged);
         try {
           localStorage.setItem('cached_opd_queue', JSON.stringify(merged));
-        } catch (e) {}
+        } catch (e) { }
       } else {
         // Fallback to local cache if server is offline or returned error
         try {
@@ -1983,7 +2209,7 @@ export default function App() {
             }) : [];
             setOpdQueue(todayOnly);
           }
-        } catch (e) {}
+        } catch (e) { }
       }
     } catch (err) {
       console.warn('fetchOpdQueue notice:', err.message);
@@ -2001,7 +2227,7 @@ export default function App() {
           }) : [];
           setOpdQueue(todayOnly);
         }
-      } catch (e) {}
+      } catch (e) { }
     } finally {
       setLoadingOpdQueue(false);
     }
@@ -2072,7 +2298,7 @@ export default function App() {
     // Update status in queue to IN_CONSULTATION locally
     setOpdQueue(prev => {
       const next = prev.map(item => item.id === queuePatient.id ? { ...item, status: 'IN_CONSULTATION' } : item);
-      try { localStorage.setItem('cached_opd_queue', JSON.stringify(next)); } catch (e) {}
+      try { localStorage.setItem('cached_opd_queue', JSON.stringify(next)); } catch (e) { }
       return next;
     });
 
@@ -2180,7 +2406,7 @@ export default function App() {
       if (data.success && Array.isArray(data.prescriptions)) {
         setOfflineRxList(prev => {
           // Keep real database prescriptions + any genuinely unsynced local drafts (rx-local-*)
-          const unsyncedLocal = (Array.isArray(prev) ? prev : []).filter(r => 
+          const unsyncedLocal = (Array.isArray(prev) ? prev : []).filter(r =>
             String(r.id).startsWith('rx-local-') && !data.prescriptions.some(db => db.id === r.id)
           );
 
@@ -2197,7 +2423,7 @@ export default function App() {
 
           try {
             localStorage.setItem('cached_offline_prescriptions', JSON.stringify(cleanList));
-          } catch (e) {}
+          } catch (e) { }
           return cleanList;
         });
       } else {
@@ -2207,7 +2433,7 @@ export default function App() {
           let parsed = [];
           if (cached) parsed = JSON.parse(cached);
           setOfflineRxList(deduplicatePrescriptions(parsed));
-        } catch (cErr) {}
+        } catch (cErr) { }
       }
     } catch (err) {
       console.warn('Network notice for offline prescriptions, reading local storage:', err);
@@ -2219,7 +2445,7 @@ export default function App() {
             setOfflineRxList(deduplicatePrescriptions(parsed));
           }
         }
-      } catch (cErr) {}
+      } catch (cErr) { }
     } finally {
       setLoadingOfflineRx(false);
     }
@@ -2347,7 +2573,7 @@ export default function App() {
 
     setMedicinesList(prev => {
       const next = (prev || []).filter(x => x.id !== medId);
-      try { localStorage.setItem('cached_doctor_medicines', JSON.stringify(next)); } catch(e){}
+      try { localStorage.setItem('cached_doctor_medicines', JSON.stringify(next)); } catch (e) { }
       return next;
     });
 
@@ -2390,7 +2616,7 @@ export default function App() {
       const next = exists ? prev.map(m => m.name.toLowerCase() === medName.toLowerCase() ? newMed : m) : [newMed, ...(prev || [])];
       try {
         localStorage.setItem('cached_doctor_medicines', JSON.stringify(next));
-      } catch (e) {}
+      } catch (e) { }
       return next;
     });
 
@@ -2646,7 +2872,7 @@ export default function App() {
       });
       try {
         localStorage.setItem('cached_offline_prescriptions', JSON.stringify(updated));
-      } catch (e) {}
+      } catch (e) { }
       return updated;
     });
 
@@ -2667,7 +2893,7 @@ export default function App() {
         const itemRef = String(item.reference_id || item.referenceId || '').replace(/^ref-?/i, '').trim();
         const itemName = String(item.patient_name || item.name || '').trim().toLowerCase();
         return (cleanRefNum && itemRef && cleanRefNum === itemRef) ||
-               (pName && itemName && pName === itemName);
+          (pName && itemName && pName === itemName);
       });
       return found ? found.id : null;
     })();
@@ -2677,7 +2903,7 @@ export default function App() {
         const next = prev.map(item => {
           return item.id === targetQueueId ? { ...item, status: 'COMPLETED' } : item;
         });
-        try { localStorage.setItem('cached_opd_queue', JSON.stringify(next)); } catch (e) {}
+        try { localStorage.setItem('cached_opd_queue', JSON.stringify(next)); } catch (e) { }
         return next;
       });
     }
@@ -2722,7 +2948,7 @@ export default function App() {
           const itemRef = String(item.reference_id || item.referenceId || '').replace(/^ref-?/i, '').trim();
           const itemName = String(item.patient_name || item.name || '').trim().toLowerCase();
           return (currentRef && itemRef && currentRef === itemRef) ||
-                 (currentPatientName && itemName && currentPatientName === itemName);
+            (currentPatientName && itemName && currentPatientName === itemName);
         });
         return found ? found.id : null;
       })();
@@ -2767,7 +2993,7 @@ export default function App() {
             const itemRef = String(item.reference_id || item.referenceId || '').replace(/^ref-?/i, '').trim();
             const itemName = String(item.patient_name || item.name || '').trim().toLowerCase();
             return (currentRef && itemRef && currentRef === itemRef) ||
-                   (currentPatientName && itemName && currentPatientName === itemName);
+              (currentPatientName && itemName && currentPatientName === itemName);
           });
           return found ? found.id : null;
         })();
@@ -2777,7 +3003,7 @@ export default function App() {
             const next = prev.map(item => {
               return item.id === targetQueueId ? { ...item, status: 'COMPLETED', prescription_id: data.prescription.id } : item;
             });
-            try { localStorage.setItem('cached_opd_queue', JSON.stringify(next)); } catch (e) {}
+            try { localStorage.setItem('cached_opd_queue', JSON.stringify(next)); } catch (e) { }
             return next;
           });
 
@@ -2836,55 +3062,55 @@ export default function App() {
       const success = await saveOfflinePrescription();
       if (!success) return;
 
-    const printElem = document.querySelector('.printable-prescription-preview');
-    if (!printElem) {
-      window.print();
-      return;
-    }
-
-    // Cleanly clone element, reset transform, and strip any screen-only elements
-    const clone = printElem.cloneNode(true);
-    clone.style.transform = 'none';
-    clone.style.width = '100%';
-    clone.style.maxWidth = '100%';
-    clone.style.border = 'none';
-    clone.style.boxShadow = 'none';
-    clone.style.backgroundColor = '#ffffff';
-    clone.querySelectorAll('.no-print').forEach(el => el.remove());
-
-    // When printing on pre-printed letterhead, activate exact physical clearance margins on the clone
-    if (offlineLayout.useLetterhead) {
-      const headerClearance = clone.querySelector('.print-letterhead-header-clearance');
-      if (headerClearance) {
-        headerClearance.style.display = 'block';
-        headerClearance.style.height = `${offlineLayout.letterheadTopMargin || 285}px`;
+      const printElem = document.querySelector('.printable-prescription-preview');
+      if (!printElem) {
+        window.print();
+        return;
       }
-      const footerClearance = clone.querySelector('.print-letterhead-footer-clearance');
-      if (footerClearance) {
-        footerClearance.style.display = 'block';
-        footerClearance.style.height = `${offlineLayout.letterheadBottomMargin || 196}px`;
+
+      // Cleanly clone element, reset transform, and strip any screen-only elements
+      const clone = printElem.cloneNode(true);
+      clone.style.transform = 'none';
+      clone.style.width = '100%';
+      clone.style.maxWidth = '100%';
+      clone.style.border = 'none';
+      clone.style.boxShadow = 'none';
+      clone.style.backgroundColor = '#ffffff';
+      clone.querySelectorAll('.no-print').forEach(el => el.remove());
+
+      // When printing on pre-printed letterhead, activate exact physical clearance margins on the clone
+      if (offlineLayout.useLetterhead) {
+        const headerClearance = clone.querySelector('.print-letterhead-header-clearance');
+        if (headerClearance) {
+          headerClearance.style.display = 'block';
+          headerClearance.style.height = `${offlineLayout.letterheadTopMargin || 285}px`;
+        }
+        const footerClearance = clone.querySelector('.print-letterhead-footer-clearance');
+        if (footerClearance) {
+          footerClearance.style.display = 'block';
+          footerClearance.style.height = `${offlineLayout.letterheadBottomMargin || 196}px`;
+        }
       }
-    }
 
-    // Remove any previous temporary print iframe
-    const oldIframe = document.getElementById('print-prescription-frame');
-    if (oldIframe) {
-      oldIframe.remove();
-    }
+      // Remove any previous temporary print iframe
+      const oldIframe = document.getElementById('print-prescription-frame');
+      if (oldIframe) {
+        oldIframe.remove();
+      }
 
-    const iframe = document.createElement('iframe');
-    iframe.id = 'print-prescription-frame';
-    iframe.style.position = 'fixed';
-    iframe.style.right = '0';
-    iframe.style.bottom = '0';
-    iframe.style.width = '0';
-    iframe.style.height = '0';
-    iframe.style.border = '0';
-    document.body.appendChild(iframe);
+      const iframe = document.createElement('iframe');
+      iframe.id = 'print-prescription-frame';
+      iframe.style.position = 'fixed';
+      iframe.style.right = '0';
+      iframe.style.bottom = '0';
+      iframe.style.width = '0';
+      iframe.style.height = '0';
+      iframe.style.border = '0';
+      document.body.appendChild(iframe);
 
-    const doc = iframe.contentWindow.document;
-    doc.open();
-    doc.write(`
+      const doc = iframe.contentWindow.document;
+      doc.open();
+      doc.write(`
       <!DOCTYPE html>
       <html>
         <head>
@@ -2954,19 +3180,19 @@ export default function App() {
         </body>
       </html>
     `);
-    doc.close();
+      doc.close();
 
-    // Give browser brief tick to parse fonts and signature images before invoking print dialog
-    setTimeout(() => {
-      iframe.contentWindow.focus();
-      iframe.contentWindow.print();
-    }, 250);
-  } finally {
-    setTimeout(() => {
-      isPrintingRxRef.current = false;
-    }, 800);
-  }
-};
+      // Give browser brief tick to parse fonts and signature images before invoking print dialog
+      setTimeout(() => {
+        iframe.contentWindow.focus();
+        iframe.contentWindow.print();
+      }, 250);
+    } finally {
+      setTimeout(() => {
+        isPrintingRxRef.current = false;
+      }, 800);
+    }
+  };
 
   // Delete offline prescription
   const deleteOfflinePrescription = async (rxId) => {
@@ -2979,7 +3205,7 @@ export default function App() {
       const next = prev.filter(r => r.id !== rxId);
       try {
         localStorage.setItem('cached_offline_prescriptions', JSON.stringify(next));
-      } catch (e) {}
+      } catch (e) { }
       return next;
     });
 
@@ -3517,7 +3743,7 @@ export default function App() {
     setShowPastVisitsDrawer(false);
 
     // 1. Check if this family member has a pending entry in today's OPD queue waiting to be consulted!
-    const queueEntry = fam.queuePatient || (opdQueue || []).find(q => 
+    const queueEntry = fam.queuePatient || (opdQueue || []).find(q =>
       (q.patient_name && isSamePatientName(q.patient_name, fam.name)) ||
       (q.phone && q.phone === offlineForm.patientPhone && isSamePatientName(q.patient_name, fam.name))
     );
@@ -3559,7 +3785,7 @@ export default function App() {
     }
 
     // 4. Otherwise load from their latest past prescription if available
-    const latestRx = (offlineRxList || []).find(r => 
+    const latestRx = (offlineRxList || []).find(r =>
       isSamePatientName(r.patientName, fam.name) &&
       (!r.patientPhone || !offlineForm.patientPhone || r.patientPhone === offlineForm.patientPhone)
     );
@@ -4051,7 +4277,7 @@ export default function App() {
         const cleanEmail = email.trim().toLowerCase();
         const isDoc = (cleanEmail === 'doctor@neuroharmony.in' || cleanEmail === 'doctor' || loginRole === 'DOCTOR') && (password === 'doctor123' || password === 'doctor' || !password.trim());
         const isRec = (cleanEmail === 'reception@neuroharmony.in' || cleanEmail === 'reception' || loginRole === 'RECEPTIONIST') && (password === 'reception123' || password === 'reception' || !password.trim());
-        
+
         if (isDoc || isRec) {
           const dummyUser = {
             id: isRec ? 'a0000000-0000-4000-8000-000000000001' : 'd8cc3415-85ca-47c2-90b7-4c1a3b08a127',
@@ -4289,15 +4515,15 @@ export default function App() {
 
           {/* Role Toggle Selector */}
           <div style={{ display: 'flex', borderRadius: '8px', backgroundColor: '#f1f5f9', padding: '4px', marginBottom: '1.5rem', border: '1px solid #cbd5e1' }}>
-            <button 
-              type="button" 
+            <button
+              type="button"
               onClick={() => { setLoginRole('DOCTOR'); setEmail('doctor@neuroharmony.in'); setPassword('doctor123'); setLoginError(''); }}
               style={{ flex: 1, padding: '0.6rem 0.5rem', border: 'none', borderRadius: '6px', fontWeight: 800, fontSize: '0.85rem', backgroundColor: loginRole === 'DOCTOR' ? '#0f766e' : 'transparent', color: loginRole === 'DOCTOR' ? '#ffffff' : '#64748b', cursor: 'pointer', transition: 'all 0.2s', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem' }}
             >
               <span>🩺</span> Doctor Login
             </button>
-            <button 
-              type="button" 
+            <button
+              type="button"
               onClick={() => { setLoginRole('RECEPTIONIST'); setEmail('reception@neuroharmony.in'); setPassword('reception123'); setLoginError(''); }}
               style={{ flex: 1, padding: '0.6rem 0.5rem', border: 'none', borderRadius: '6px', fontWeight: 800, fontSize: '0.85rem', backgroundColor: loginRole === 'RECEPTIONIST' ? '#0f766e' : 'transparent', color: loginRole === 'RECEPTIONIST' ? '#ffffff' : '#64748b', cursor: 'pointer', transition: 'all 0.2s', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem' }}
             >
@@ -4316,8 +4542,8 @@ export default function App() {
               <label style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--neutral-dark)' }}>
                 {loginRole === 'DOCTOR' ? 'Doctor Email' : 'Staff Email / Username'}
               </label>
-              <input 
-                type="text" 
+              <input
+                type="text"
                 placeholder={loginRole === 'DOCTOR' ? 'e.g. doctor@neuroharmony.in' : 'e.g. reception@neuroharmony.in'}
                 value={email}
                 onChange={e => setEmail(e.target.value)}
@@ -4327,8 +4553,8 @@ export default function App() {
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
               <label style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--neutral-dark)' }}>Secure Password</label>
-              <input 
-                type="password" 
+              <input
+                type="password"
                 placeholder="••••••••"
                 value={password}
                 onChange={e => setPassword(e.target.value)}
@@ -4367,7 +4593,7 @@ export default function App() {
   if (activeVideoAppt) {
     return (
       <div id="video-view" style={{ display: 'flex', flexDirection: 'column', minHeight: '100vh', backgroundColor: '#0b0f19' }}>
-        
+
         {/* Header */}
         <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '1rem 2rem', backgroundColor: '#0f172a', borderBottom: '1px solid #1e293b' }}>
           <h2 style={{ margin: 0, fontSize: '1.25rem', color: '#fff' }}>Consultation Room: {activeVideoAppt.bookingId}</h2>
@@ -4376,7 +4602,7 @@ export default function App() {
 
         {/* Video Consultation Workspace */}
         <div className="video-layout" style={{ flex: 1, padding: '2rem' }}>
-          
+
           {/* Left panel: Video workspace */}
           <div className="video-workspace">
             <div id="jaas-container">
@@ -4388,10 +4614,10 @@ export default function App() {
             {/* Controls Bar */}
             <div className="video-controls-bar" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <div className="call-timer">{formatTime(timerSeconds)}</div>
-              
+
               <div className="controls-group">
                 <button className="control-btn btn-hangup" onClick={endConsultation} title="End Consultation">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="20" height="20" style={{ transform: 'rotate(135deg)' }}><path d="M10.68 13.31a16 16 0 0 0 3.41 2.6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7 2 2 0 0 1 1.72 2v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.42 19.42 0 0 1-3.33-2.67m-2.67-3.34a19.79 19.79 0 0 1-3.07-8.63A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91" fill="currentColor"/></svg>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="20" height="20" style={{ transform: 'rotate(135deg)' }}><path d="M10.68 13.31a16 16 0 0 0 3.41 2.6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7 2 2 0 0 1 1.72 2v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.42 19.42 0 0 1-3.33-2.67m-2.67-3.34a19.79 19.79 0 0 1-3.07-8.63A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91" fill="currentColor" /></svg>
                 </button>
               </div>
 
@@ -4408,7 +4634,7 @@ export default function App() {
             </div>
 
             <div className="sidebar-content-area" style={{ backgroundColor: '#1e293b' }}>
-              
+
               {/* Tab 1: Live Chat */}
               {activeTab === 'chat' && (
                 <div className="chat-container">
@@ -4428,14 +4654,14 @@ export default function App() {
                     )}
                   </div>
                   <form onSubmit={sendChatMessage} className="chat-input-box">
-                    <input 
-                      type="text" 
-                      placeholder="Type message..." 
-                      value={chatInput} 
+                    <input
+                      type="text"
+                      placeholder="Type message..."
+                      value={chatInput}
                       onChange={e => setChatInput(e.target.value)}
                     />
                     <button type="submit" className="chat-send-btn">
-                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="22" y1="2" x2="11" y2="13" /><polygon points="22 2 15 22 11 13 2 9 22 2" /></svg>
                     </button>
                   </form>
                 </div>
@@ -4473,11 +4699,11 @@ export default function App() {
                   <div className="case-details-section">
                     <h4>Past Prescriptions & History</h4>
                     {(() => {
-                      const patientPastRx = offlineRxList.filter(rx => 
+                      const patientPastRx = offlineRxList.filter(rx =>
                         isSamePatientName(activeVideoAppt.patientName, rx.patientName)
                       );
-                      const otherFamily = offlineRxList.filter(rx => 
-                        rx.patientPhone && rx.patientPhone === activeVideoAppt.patientPhone && 
+                      const otherFamily = offlineRxList.filter(rx =>
+                        rx.patientPhone && rx.patientPhone === activeVideoAppt.patientPhone &&
                         !isSamePatientName(activeVideoAppt.patientName, rx.patientName)
                       );
                       const otherNames = Array.from(new Set(otherFamily.map(r => r.patientName)));
@@ -4539,7 +4765,7 @@ export default function App() {
               {/* Tab 3: Digital Prescription (Rx Form) */}
               {activeTab === 'presc' && (
                 <div className="prescription-form-box" style={{ color: '#fff' }}>
-                  
+
                   {generatedPdfUrl ? (
                     <div style={{ textAlign: 'center', padding: '2rem 0' }}>
                       <span style={{ fontSize: '3rem' }}>🎉</span>
@@ -4555,10 +4781,10 @@ export default function App() {
                     </div>
                   ) : (
                     <form onSubmit={submitPrescription} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-                      
+
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
                         <label style={{ fontSize: '0.8rem', fontWeight: 600, color: '#e2e8f0' }}>Clinical Diagnosis Notes</label>
-                        <textarea 
+                        <textarea
                           className="form-control"
                           placeholder="e.g. Anxiety, Insomnia"
                           rows="2"
@@ -4579,44 +4805,44 @@ export default function App() {
 
                         {prescriptionForm.medications.map((med, index) => (
                           <div key={index} style={{ display: 'grid', gridTemplateColumns: '1.5fr 1fr 1fr 32px', gap: '0.35rem', alignItems: 'center' }}>
-                            <input 
-                              type="text" 
+                            <input
+                              type="text"
                               placeholder="Med"
                               value={med.name}
                               onChange={e => handleMedicationChange(index, 'name', e.target.value)}
                               required
                               style={{ background: '#0f172a', border: '1px solid #334155', color: '#fff', padding: '0.45rem 0.5rem', fontSize: '0.8rem', borderRadius: '6px', outline: 'none' }}
                             />
-                            <input 
-                              type="text" 
+                            <input
+                              type="text"
                               placeholder="Dose"
                               value={med.dosage}
                               onChange={e => handleMedicationChange(index, 'dosage', e.target.value)}
                               required
                               style={{ background: '#0f172a', border: '1px solid #334155', color: '#fff', padding: '0.45rem 0.5rem', fontSize: '0.8rem', borderRadius: '6px', outline: 'none' }}
                             />
-                            <input 
-                              type="text" 
+                            <input
+                              type="text"
                               placeholder="Freq"
                               value={med.frequency}
                               onChange={e => handleMedicationChange(index, 'frequency', e.target.value)}
                               required
                               style={{ background: '#0f172a', border: '1px solid #334155', color: '#fff', padding: '0.45rem 0.5rem', fontSize: '0.8rem', borderRadius: '6px', outline: 'none' }}
                             />
-                            <button 
-                              type="button" 
+                            <button
+                              type="button"
                               onClick={() => removeMedicationRow(index)}
                               disabled={prescriptionForm.medications.length === 1}
-                              style={{ 
-                                background: '#ef4444', 
-                                border: 'none', 
-                                borderRadius: '6px', 
-                                color: '#fff', 
-                                height: '32px', 
-                                width: '32px', 
-                                display: 'flex', 
-                                justifyContent: 'center', 
-                                alignItems: 'center', 
+                              style={{
+                                background: '#ef4444',
+                                border: 'none',
+                                borderRadius: '6px',
+                                color: '#fff',
+                                height: '32px',
+                                width: '32px',
+                                display: 'flex',
+                                justifyContent: 'center',
+                                alignItems: 'center',
                                 cursor: 'pointer',
                                 fontSize: '0.75rem',
                                 fontWeight: 'bold'
@@ -4630,7 +4856,7 @@ export default function App() {
 
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
                         <label style={{ fontSize: '0.8rem', fontWeight: 600, color: '#e2e8f0' }}>Instructions / Advice</label>
-                        <textarea 
+                        <textarea
                           className="form-control"
                           placeholder="Instructions advice..."
                           rows="2"
@@ -4641,7 +4867,7 @@ export default function App() {
                       </div>
 
                       <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', margin: '0.25rem 0 0.5rem 0' }}>
-                        <input 
+                        <input
                           type="checkbox"
                           id="use-letterhead-online"
                           checked={prescriptionForm.useLetterhead}
@@ -4679,7 +4905,7 @@ export default function App() {
   // CORE DASHBOARD
   return (
     <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100vh', backgroundColor: '#f8fafc' }}>
-      
+
       {/* Top Header */}
       <header className="rx-top-header no-print">
         <div style={{ display: 'flex', alignItems: 'center', gap: '1.25rem' }}>
@@ -4688,14 +4914,14 @@ export default function App() {
             <span style={{ fontSize: '1.15rem', fontWeight: 800, color: '#0f766e', letterSpacing: '-0.02em' }}>Neuro Harmony</span>
           </div>
           <nav style={{ display: 'flex', gap: '0.35rem', alignItems: 'center' }}>
-            <button 
+            <button
               type="button"
               className={`rx-nav-pill ${dashboardView === 'appointments' ? 'active' : ''}`}
               onClick={() => setDashboardView('appointments')}
             >
               Telehealth
             </button>
-            <button 
+            <button
               type="button"
               className={`rx-nav-pill ${dashboardView === 'offline-rx' ? 'active' : ''}`}
               onClick={() => setDashboardView('offline-rx')}
@@ -4713,9 +4939,9 @@ export default function App() {
         {/* Global Search Bar (Ctrl+K) */}
         <div className="rx-search-bar" style={{ position: 'relative' }}>
           <span style={{ fontSize: '0.9rem', color: '#64748b', marginRight: '0.5rem' }}>🔍</span>
-          <input 
+          <input
             ref={quickLookupInputRef}
-            type="text" 
+            type="text"
             placeholder="Search by Name, Mobile, Rx #, Diagnosis, or Medicine..."
             value={quickLookupQuery}
             onChange={e => {
@@ -4827,19 +5053,19 @@ export default function App() {
           <div style={{ fontWeight: 700, fontSize: '0.85rem', color: '#1e293b' }}>
             {(!user?.name || String(user.name).toLowerCase().includes('undefined') || String(user.name).toLowerCase().includes('null')) ? (user?.role === 'RECEPTIONIST' ? 'Front Desk / Reception' : 'Dr. Priyadarshi Srivastava') : user.name}
           </div>
-          <button 
+          <button
             type="button"
-            onClick={handleLogout} 
+            onClick={handleLogout}
             title="Sign out of Doctor Portal"
-            style={{ 
-              background: 'transparent', 
-              border: 'none', 
-              cursor: 'pointer', 
-              color: '#64748b', 
-              fontSize: '1.15rem', 
-              display: 'flex', 
-              alignItems: 'center', 
-              padding: '0.3rem', 
+            style={{
+              background: 'transparent',
+              border: 'none',
+              cursor: 'pointer',
+              color: '#64748b',
+              fontSize: '1.15rem',
+              display: 'flex',
+              alignItems: 'center',
+              padding: '0.3rem',
               borderRadius: '6px',
               transition: 'all 0.15s ease'
             }}
@@ -4870,19 +5096,19 @@ export default function App() {
       )}
 
       {/* Main Container */}
-      <main style={{ 
-        flex: 1, 
-        padding: dashboardView === 'offline-rx' ? 0 : '2rem', 
-        display: 'flex', 
-        flexDirection: 'column', 
-        gap: dashboardView === 'offline-rx' ? 0 : '2rem', 
-        maxWidth: dashboardView === 'offline-rx' ? '100%' : '1440px', 
-        width: '100%', 
+      <main style={{
+        flex: 1,
+        padding: dashboardView === 'offline-rx' ? 0 : '2rem',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: dashboardView === 'offline-rx' ? 0 : '2rem',
+        maxWidth: dashboardView === 'offline-rx' ? '100%' : '1440px',
+        width: '100%',
         margin: '0 auto',
         height: dashboardView === 'offline-rx' ? 'calc(100vh - 56px)' : 'auto',
         overflow: dashboardView === 'offline-rx' ? 'hidden' : 'visible'
       }}>
-        
+
         {dashboardView === 'appointments' && (
           <>
             {/* Statistics section */}
@@ -4916,16 +5142,16 @@ export default function App() {
 
             {/* Dynamic Appointments List */}
             <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '2rem' }}>
-              
+
               {/* Today's Schedule Card */}
               <div className="glass-panel" style={{ padding: '2rem', boxShadow: 'var(--shadow-md)' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
                   <h3 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 800, color: 'var(--neutral-dark)' }}>Today's Scheduled Consultations</h3>
                   <div style={{ display: 'flex', gap: '0.5rem' }}>
                     {appointments.length > 0 && (
-                      <button 
+                      <button
                         type="button"
-                        onClick={clearAllAppointments} 
+                        onClick={clearAllAppointments}
                         style={{ padding: '0.4rem 0.85rem', fontSize: '0.85rem', backgroundColor: '#fee2e2', color: '#dc2626', border: '1px solid #fca5a5', borderRadius: '6px', fontWeight: 700, cursor: 'pointer' }}
                       >
                         🗑️ Clear All Appointments
@@ -4946,10 +5172,10 @@ export default function App() {
                 ) : (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
                     {todayAppointments.map(appt => (
-                      <AppointmentCard 
-                        key={appt.id} 
-                        appt={appt} 
-                        onStatusChange={updateStatus} 
+                      <AppointmentCard
+                        key={appt.id}
+                        appt={appt}
+                        onStatusChange={updateStatus}
                         onJoinVideoCall={() => {
                           setSelectedAppt(appt);
                           setGeneratedPdfUrl('');
@@ -4987,10 +5213,10 @@ export default function App() {
                 ) : (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
                     {upcomingAppointments.map(appt => (
-                      <AppointmentCard 
-                        key={appt.id} 
-                        appt={appt} 
-                        onStatusChange={updateStatus} 
+                      <AppointmentCard
+                        key={appt.id}
+                        appt={appt}
+                        onStatusChange={updateStatus}
                         onWritePrescription={() => {
                           setSelectedAppt(appt);
                           setGeneratedPdfUrl('');
@@ -5013,20 +5239,20 @@ export default function App() {
 
         {dashboardView === 'offline-rx' && (
           <div className={`rx-master-container no-print ${!isQueueExpanded ? 'queue-collapsed' : ''}`}>
-            
+
             {/* 0. Left Icon Rail */}
             <div className="rx-icon-rail">
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem', alignItems: 'center' }}>
-                <button 
-                  type="button" 
+                <button
+                  type="button"
                   className={`rx-rail-btn ${activeRailSection === 'prescriptions' ? 'active' : ''}`}
                   title={activeRailSection === 'prescriptions' ? "Close Prescriptions Panel" : "Prescriptions & Saved Drafts"}
                   onClick={() => toggleRailSection('prescriptions')}
                 >
                   📝
                 </button>
-                <button 
-                  type="button" 
+                <button
+                  type="button"
                   className={`rx-rail-btn ${activeRailSection === 'queue' ? 'active' : ''}`}
                   title={activeRailSection === 'queue' ? "Close Queue to consult (Alt+Q)" : `Queue to consult ${newQueueCount > 0 ? `(${newQueueCount} new request from front desk)` : ''} (Alt+Q)`}
                   onClick={() => toggleRailSection('queue')}
@@ -5034,7 +5260,7 @@ export default function App() {
                 >
                   👥
                   {newQueueCount > 0 && (
-                    <span 
+                    <span
                       style={{
                         position: 'absolute',
                         top: '-3px',
@@ -5058,24 +5284,24 @@ export default function App() {
                     </span>
                   )}
                 </button>
-                <button 
-                  type="button" 
+                <button
+                  type="button"
                   className={`rx-rail-btn ${activeRailSection === 'medicines' ? 'active' : ''}`}
                   title={activeRailSection === 'medicines' ? "Close Saved Meds Panel" : "Saved Meds & Drug Master Catalog (Alt+M)"}
                   onClick={() => toggleRailSection('medicines')}
                 >
                   💊
                 </button>
-                <button 
-                  type="button" 
+                <button
+                  type="button"
                   className={`rx-rail-btn ${activeRailSection === 'appointments' ? 'active' : ''}`}
                   title={activeRailSection === 'appointments' ? "Close Video & Appointments Panel" : "Video Consultations & Appointments"}
                   onClick={() => toggleRailSection('appointments')}
                 >
                   🔗
                 </button>
-                <button 
-                  type="button" 
+                <button
+                  type="button"
                   className={`rx-rail-btn ${activeRailSection === 'analytics' ? 'active' : ''}`}
                   title={activeRailSection === 'analytics' ? "Close Analytics Panel" : "Prescription Analytics & Research"}
                   onClick={() => toggleRailSection('analytics')}
@@ -5085,8 +5311,8 @@ export default function App() {
               </div>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem', alignItems: 'center' }}>
-                <button 
-                  type="button" 
+                <button
+                  type="button"
                   className={`rx-rail-btn ${activeRailSection === 'settings' ? 'active' : ''}`}
                   title={activeRailSection === 'settings' ? "Close Layout Settings" : "Page Layout Settings"}
                   onClick={() => toggleRailSection('settings')}
@@ -5110,7 +5336,7 @@ export default function App() {
                           ({offlineRxList.length})
                         </span>
                       </div>
-                      <button 
+                      <button
                         type="button"
                         onClick={closeSidebar}
                         title="Collapse Sidebar"
@@ -5191,16 +5417,16 @@ export default function App() {
                         .filter(r => {
                           if (!rxSidebarSearch.trim()) return true;
                           const q = rxSidebarSearch.toLowerCase();
-                          const hasMed = Array.isArray(r.medications) && r.medications.some(m => 
-                            (m.name || '').toLowerCase().includes(q) || 
+                          const hasMed = Array.isArray(r.medications) && r.medications.some(m =>
+                            (m.name || '').toLowerCase().includes(q) ||
                             (m.composition || '').toLowerCase().includes(q)
                           );
                           return (r.patientName || '').toLowerCase().includes(q) ||
-                                 (r.referenceId || '').toLowerCase().includes(q) ||
-                                 (r.diagnosis || '').toLowerCase().includes(q) ||
-                                 (r.patientPhone || '').includes(q) ||
-                                 (r.chiefComplaints || '').toLowerCase().includes(q) ||
-                                 hasMed;
+                            (r.referenceId || '').toLowerCase().includes(q) ||
+                            (r.diagnosis || '').toLowerCase().includes(q) ||
+                            (r.patientPhone || '').includes(q) ||
+                            (r.chiefComplaints || '').toLowerCase().includes(q) ||
+                            hasMed;
                         })
                         .map(rx => {
                           const isSelected = selectedOfflineRxId === rx.id;
@@ -5387,7 +5613,7 @@ export default function App() {
                             <span>↻</span>
                             <span>Sync</span>
                           </button>
-                          <button 
+                          <button
                             type="button"
                             onClick={closeSidebar}
                             title="Collapse Sidebar"
@@ -5416,277 +5642,277 @@ export default function App() {
                             <div style={{ fontSize: '2.4rem', marginBottom: '0.5rem' }}>🪑</div>
                             <div style={{ fontWeight: 800, fontSize: '0.94rem', color: '#0f172a' }}>No Patients Checked In Yet Today</div>
                             <div style={{ fontSize: '0.78rem', marginTop: '0.35rem', color: '#64748b', lineHeight: 1.45 }}>
-                              New day started ({formatPrintDate(getLocalDateStr())}).<br/>Patients checked in at the Front Desk will appear here live.
+                              New day started ({formatPrintDate(getLocalDateStr())}).<br />Patients checked in at the Front Desk will appear here live.
                             </div>
                           </div>
                         ) : (
                           sortedQueueList.map((qPatient) => {
-                          const tokenNum = qPatient.token_number || 1;
-                          const patientName = qPatient.patient_name || qPatient.name || 'Patient';
-                          const ageVal = qPatient.age || qPatient.patient_age;
-                          const ageStr = ageVal ? `${ageVal} Yrs` : '--';
-                          const genderStr = qPatient.gender || qPatient.patient_gender || 'Male';
-                          const phoneStr = qPatient.phone || qPatient.patient_phone || '';
-                          const rawRef = qPatient.reference_id || qPatient.referenceId || `REF-${220 + tokenNum}/2026`;
-                          const refStr = String(rawRef).replace(/^ref-?/i, '');
-                          const cleanRefNum = refStr.trim().toLowerCase();
-                          const isFollowUp = (qPatient.patient_type || qPatient.type) === 'FOLLOW_UP';
-                          const isFree = (qPatient.fee_status === 'FREE' || qPatient.payment_mode === 'FREE');
-                          const feeAmount = qPatient.fee_amount || qPatient.fee || 700;
-                          const payMode = qPatient.payment_mode || qPatient.mode || 'Cash';
-                          const isCurrent = activeConsultingQueueId === qPatient.id;
+                            const tokenNum = qPatient.token_number || 1;
+                            const patientName = qPatient.patient_name || qPatient.name || 'Patient';
+                            const ageVal = qPatient.age || qPatient.patient_age;
+                            const ageStr = ageVal ? `${ageVal} Yrs` : '--';
+                            const genderStr = qPatient.gender || qPatient.patient_gender || 'Male';
+                            const phoneStr = qPatient.phone || qPatient.patient_phone || '';
+                            const rawRef = qPatient.reference_id || qPatient.referenceId || `REF-${220 + tokenNum}/2026`;
+                            const refStr = String(rawRef).replace(/^ref-?/i, '');
+                            const cleanRefNum = refStr.trim().toLowerCase();
+                            const isFollowUp = (qPatient.patient_type || qPatient.type) === 'FOLLOW_UP';
+                            const isFree = (qPatient.fee_status === 'FREE' || qPatient.payment_mode === 'FREE');
+                            const feeAmount = qPatient.fee_amount || qPatient.fee || 700;
+                            const payMode = qPatient.payment_mode || qPatient.mode || 'Cash';
+                            const isCurrent = activeConsultingQueueId === qPatient.id;
 
-                          // 1. Check if a prescription was saved for THIS patient TODAY
-                          const matchingTodayRx = (() => {
-                            if (qPatient.prescription_id) {
-                              const direct = (offlineRxList || []).find(rx => rx.id === qPatient.prescription_id);
-                              if (direct) return direct;
-                            }
-                            const byQueueId = (offlineRxList || []).find(rx => rx.queuePatientId === qPatient.id);
-                            if (byQueueId) return byQueueId;
+                            // 1. Check if a prescription was saved for THIS patient TODAY
+                            const matchingTodayRx = (() => {
+                              if (qPatient.prescription_id) {
+                                const direct = (offlineRxList || []).find(rx => rx.id === qPatient.prescription_id);
+                                if (direct) return direct;
+                              }
+                              const byQueueId = (offlineRxList || []).find(rx => rx.queuePatientId === qPatient.id);
+                              if (byQueueId) return byQueueId;
 
-                            // Match ONLY prescriptions created TODAY (never past visits from earlier dates)
-                            const todayStr = getLocalDateStr();
-                            const todayMatches = (offlineRxList || []).filter(rx => {
-                              const rxDate = rx.consultDate ? rx.consultDate.split('T')[0] : (rx.createdAt ? rx.createdAt.split('T')[0] : '');
-                              if (rxDate !== todayStr) return false;
+                              // Match ONLY prescriptions created TODAY (never past visits from earlier dates)
+                              const todayStr = getLocalDateStr();
+                              const todayMatches = (offlineRxList || []).filter(rx => {
+                                const rxDate = rx.consultDate ? rx.consultDate.split('T')[0] : (rx.createdAt ? rx.createdAt.split('T')[0] : '');
+                                if (rxDate !== todayStr) return false;
 
-                              const rxRef = String(rx.referenceId || rx.reference_id || '').replace(/^ref-?/i, '').trim().toLowerCase();
-                              if (cleanRefNum && rxRef && cleanRefNum === rxRef) return true;
+                                const rxRef = String(rx.referenceId || rx.reference_id || '').replace(/^ref-?/i, '').trim().toLowerCase();
+                                if (cleanRefNum && rxRef && cleanRefNum === rxRef) return true;
 
-                              const rxName = (rx.patientName || '').trim().toLowerCase();
-                              const qName = patientName.trim().toLowerCase();
-                              const rxPhone = (rx.patientPhone || '').trim();
-                              const qPhone = phoneStr.trim();
-                              const nameMatch = rxName && qName && (rxName === qName || isSamePatientName(rxName, qName));
-                              const phoneMatch = !rxPhone || !qPhone || rxPhone === qPhone;
-                              return nameMatch && phoneMatch;
-                            });
+                                const rxName = (rx.patientName || '').trim().toLowerCase();
+                                const qName = patientName.trim().toLowerCase();
+                                const rxPhone = (rx.patientPhone || '').trim();
+                                const qPhone = phoneStr.trim();
+                                const nameMatch = rxName && qName && (rxName === qName || isSamePatientName(rxName, qName));
+                                const phoneMatch = !rxPhone || !qPhone || rxPhone === qPhone;
+                                return nameMatch && phoneMatch;
+                              });
 
-                            return todayMatches[0] || null;
-                          })();
+                              return todayMatches[0] || null;
+                            })();
 
-                          // A queue patient is done if:
-                          // - Their status is explicitly COMPLETED/CONSULTED, OR
-                          // - They have an attached prescription_id, OR
-                          // - A prescription was saved for THIS patient TODAY!
-                          // (Active in-progress patient 'isCurrent' is never marked done until saved)
-                          const isDone = !isCurrent && (
-                            qPatient.status === 'COMPLETED' || 
-                            qPatient.status === 'CONSULTED' ||
-                            Boolean(qPatient.prescription_id) ||
-                            Boolean(matchingTodayRx)
-                          );
+                            // A queue patient is done if:
+                            // - Their status is explicitly COMPLETED/CONSULTED, OR
+                            // - They have an attached prescription_id, OR
+                            // - A prescription was saved for THIS patient TODAY!
+                            // (Active in-progress patient 'isCurrent' is never marked done until saved)
+                            const isDone = !isCurrent && (
+                              qPatient.status === 'COMPLETED' ||
+                              qPatient.status === 'CONSULTED' ||
+                              Boolean(qPatient.prescription_id) ||
+                              Boolean(matchingTodayRx)
+                            );
 
-                          const matchingRx = isDone ? matchingTodayRx : null;
+                            const matchingRx = isDone ? matchingTodayRx : null;
 
-                          return (
-                            <div
-                              key={qPatient.id}
-                              style={{
-                                backgroundColor: isDone ? '#f8fafc' : (isCurrent ? '#f0fdfa' : '#ffffff'),
-                                border: isCurrent ? '2px solid #0f766e' : (isDone ? '1.5px solid #cbd5e1' : '1.5px solid #0f766e'),
-                                borderRadius: '9px',
-                                padding: '0.55rem 0.75rem',
-                                display: 'flex',
-                                flexDirection: 'column',
-                                gap: '0.2rem',
-                                boxShadow: isCurrent ? '0 2px 8px rgba(15, 118, 110, 0.15)' : '0 1px 4px rgba(0, 0, 0, 0.05)',
-                                opacity: isDone ? 0.92 : 1,
-                                transition: 'all 0.15s ease'
-                              }}
-                            >
-                              {/* Line 1: Token # & Status & Ref */}
-                              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                                <span style={{
-                                  fontSize: '0.8rem',
-                                  fontWeight: 800,
-                                  color: isDone ? '#059669' : (isCurrent ? '#0d9488' : '#0f766e'),
+                            return (
+                              <div
+                                key={qPatient.id}
+                                style={{
+                                  backgroundColor: isDone ? '#f8fafc' : (isCurrent ? '#f0fdfa' : '#ffffff'),
+                                  border: isCurrent ? '2px solid #0f766e' : (isDone ? '1.5px solid #cbd5e1' : '1.5px solid #0f766e'),
+                                  borderRadius: '9px',
+                                  padding: '0.55rem 0.75rem',
                                   display: 'flex',
-                                  alignItems: 'center',
-                                  gap: '0.25rem'
-                                }}>
-                                  <span>Token #{tokenNum}</span>
-                                  <span>•</span>
-                                  <span>{isDone ? '✓ Consulted' : (isCurrent ? '⚡ In Progress' : 'Waiting')}</span>
-                                </span>
-                                <span style={{ fontSize: '0.74rem', color: '#64748b', fontWeight: 600 }}>
-                                  Ref: {refStr}
-                                </span>
-                              </div>
-
-                              {/* Line 2: Patient Name */}
-                              <div style={{ fontSize: '0.94rem', fontWeight: 800, color: '#0f172a', lineHeight: 1.2 }}>
-                                {patientName}
-                              </div>
-
-                              {/* Line 3: 22 Yrs / Male • 📞 8303449183 */}
-                              <div style={{ fontSize: '0.76rem', color: '#64748b', display: 'flex', alignItems: 'center', gap: '0.3rem', flexWrap: 'wrap' }}>
-                                <span>{ageStr} / {genderStr}</span>
-                                {phoneStr && (
-                                  <>
-                                    <span>•</span>
-                                    <span>📞 {phoneStr}</span>
-                                  </>
-                                )}
-                              </div>
-
-                              {/* Line 4: Badges (Type & Fee) */}
-                              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap', margin: '0.1rem 0' }}>
-                                {isFollowUp ? (
+                                  flexDirection: 'column',
+                                  gap: '0.2rem',
+                                  boxShadow: isCurrent ? '0 2px 8px rgba(15, 118, 110, 0.15)' : '0 1px 4px rgba(0, 0, 0, 0.05)',
+                                  opacity: isDone ? 0.92 : 1,
+                                  transition: 'all 0.15s ease'
+                                }}
+                              >
+                                {/* Line 1: Token # & Status & Ref */}
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                                   <span style={{
-                                    backgroundColor: '#f3e8ff',
-                                    color: '#7e22ce',
-                                    fontSize: '0.68rem',
-                                    fontWeight: 700,
-                                    padding: '0.12rem 0.4rem',
-                                    borderRadius: '5px',
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    gap: '0.2rem'
-                                  }}>
-                                    <span>🔄</span>
-                                    <span>Follow-Up</span>
-                                  </span>
-                                ) : (
-                                  <span style={{
-                                    backgroundColor: '#e0f2fe',
-                                    color: '#0284c7',
-                                    fontSize: '0.68rem',
-                                    fontWeight: 700,
-                                    padding: '0.12rem 0.4rem',
-                                    borderRadius: '5px',
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    gap: '0.2rem'
-                                  }}>
-                                    <span>👤</span>
-                                    <span>New</span>
-                                  </span>
-                                )}
-
-                                {isFree ? (
-                                  <span style={{
-                                    backgroundColor: '#f3e8ff',
-                                    color: '#6b21a8',
-                                    fontSize: '0.68rem',
-                                    fontWeight: 700,
-                                    padding: '0.12rem 0.4rem',
-                                    borderRadius: '5px',
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    gap: '0.2rem'
-                                  }}>
-                                    <span>🆓</span>
-                                    <span>Free</span>
-                                  </span>
-                                ) : (
-                                  <span style={{
-                                    backgroundColor: '#dcfce7',
-                                    color: '#15803d',
-                                    fontSize: '0.68rem',
-                                    fontWeight: 700,
-                                    padding: '0.12rem 0.4rem',
-                                    borderRadius: '5px',
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    gap: '0.2rem'
-                                  }}>
-                                    <span>💵</span>
-                                    <span>{payMode} ₹{feeAmount}</span>
-                                  </span>
-                                )}
-                              </div>
-
-                              {/* Line 5: Action Button (Consult vs Completed View) */}
-                              {isDone ? (
-                                <div style={{
-                                  width: '100%',
-                                  backgroundColor: '#ecfdf5',
-                                  border: '1.5px solid #a7f3d0',
-                                  borderRadius: '6px',
-                                  padding: '0.35rem 0.55rem',
-                                  display: 'flex',
-                                  alignItems: 'center',
-                                  justifyContent: 'space-between',
-                                  marginTop: '0.15rem',
-                                  boxShadow: '0 1px 2px rgba(0,0,0,0.03)'
-                                }}>
-                                  <span style={{ fontSize: '0.75rem', fontWeight: 800, color: '#065f46', display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
-                                    <span>✓</span>
-                                    <span>Consulted</span>
-                                  </span>
-                                  {matchingRx ? (
-                                    <button
-                                      type="button"
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        loadOfflinePrescription(matchingRx);
-                                        closeSidebar();
-                                        setQueueNavToast(`📄 Loaded prescription for ${matchingRx.patientName || patientName} (Ref: ${matchingRx.referenceId || refStr})`);
-                                        setTimeout(() => setQueueNavToast(null), 3500);
-                                      }}
-                                      title="Open this patient's completed prescription"
-                                      style={{
-                                        backgroundColor: '#ffffff',
-                                        border: '1.5px solid #0f766e',
-                                        borderRadius: '5px',
-                                        padding: '0.22rem 0.55rem',
-                                        fontSize: '0.74rem',
-                                        fontWeight: 800,
-                                        color: '#0f766e',
-                                        cursor: 'pointer',
-                                        display: 'inline-flex',
-                                        alignItems: 'center',
-                                        gap: '0.25rem',
-                                        boxShadow: '0 1px 3px rgba(15,118,110,0.12)',
-                                        transition: 'all 0.15s ease'
-                                      }}
-                                      onMouseEnter={e => { e.currentTarget.style.backgroundColor = '#0f766e'; e.currentTarget.style.color = '#ffffff'; }}
-                                      onMouseLeave={e => { e.currentTarget.style.backgroundColor = '#ffffff'; e.currentTarget.style.color = '#0f766e'; }}
-                                    >
-                                      <span>📄</span>
-                                      <span>View Rx</span>
-                                    </button>
-                                  ) : null}
-                                </div>
-                              ) : (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    startConsultationFromQueue(qPatient);
-                                    closeSidebar();
-                                  }}
-                                  style={{
-                                    width: '100%',
-                                    backgroundColor: '#0f766e',
-                                    color: '#ffffff',
-                                    border: 'none',
-                                    borderRadius: '6px',
-                                    padding: '0.35rem 0.5rem',
-                                    fontSize: '0.78rem',
+                                    fontSize: '0.8rem',
                                     fontWeight: 800,
-                                    cursor: 'pointer',
+                                    color: isDone ? '#059669' : (isCurrent ? '#0d9488' : '#0f766e'),
                                     display: 'flex',
                                     alignItems: 'center',
-                                    justifyContent: 'center',
-                                    gap: '0.3rem',
+                                    gap: '0.25rem'
+                                  }}>
+                                    <span>Token #{tokenNum}</span>
+                                    <span>•</span>
+                                    <span>{isDone ? '✓ Consulted' : (isCurrent ? '⚡ In Progress' : 'Waiting')}</span>
+                                  </span>
+                                  <span style={{ fontSize: '0.74rem', color: '#64748b', fontWeight: 600 }}>
+                                    Ref: {refStr}
+                                  </span>
+                                </div>
+
+                                {/* Line 2: Patient Name */}
+                                <div style={{ fontSize: '0.94rem', fontWeight: 800, color: '#0f172a', lineHeight: 1.2 }}>
+                                  {patientName}
+                                </div>
+
+                                {/* Line 3: 22 Yrs / Male • 📞 8303449183 */}
+                                <div style={{ fontSize: '0.76rem', color: '#64748b', display: 'flex', alignItems: 'center', gap: '0.3rem', flexWrap: 'wrap' }}>
+                                  <span>{ageStr} / {genderStr}</span>
+                                  {phoneStr && (
+                                    <>
+                                      <span>•</span>
+                                      <span>📞 {phoneStr}</span>
+                                    </>
+                                  )}
+                                </div>
+
+                                {/* Line 4: Badges (Type & Fee) */}
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap', margin: '0.1rem 0' }}>
+                                  {isFollowUp ? (
+                                    <span style={{
+                                      backgroundColor: '#f3e8ff',
+                                      color: '#7e22ce',
+                                      fontSize: '0.68rem',
+                                      fontWeight: 700,
+                                      padding: '0.12rem 0.4rem',
+                                      borderRadius: '5px',
+                                      display: 'inline-flex',
+                                      alignItems: 'center',
+                                      gap: '0.2rem'
+                                    }}>
+                                      <span>🔄</span>
+                                      <span>Follow-Up</span>
+                                    </span>
+                                  ) : (
+                                    <span style={{
+                                      backgroundColor: '#e0f2fe',
+                                      color: '#0284c7',
+                                      fontSize: '0.68rem',
+                                      fontWeight: 700,
+                                      padding: '0.12rem 0.4rem',
+                                      borderRadius: '5px',
+                                      display: 'inline-flex',
+                                      alignItems: 'center',
+                                      gap: '0.2rem'
+                                    }}>
+                                      <span>👤</span>
+                                      <span>New</span>
+                                    </span>
+                                  )}
+
+                                  {isFree ? (
+                                    <span style={{
+                                      backgroundColor: '#f3e8ff',
+                                      color: '#6b21a8',
+                                      fontSize: '0.68rem',
+                                      fontWeight: 700,
+                                      padding: '0.12rem 0.4rem',
+                                      borderRadius: '5px',
+                                      display: 'inline-flex',
+                                      alignItems: 'center',
+                                      gap: '0.2rem'
+                                    }}>
+                                      <span>🆓</span>
+                                      <span>Free</span>
+                                    </span>
+                                  ) : (
+                                    <span style={{
+                                      backgroundColor: '#dcfce7',
+                                      color: '#15803d',
+                                      fontSize: '0.68rem',
+                                      fontWeight: 700,
+                                      padding: '0.12rem 0.4rem',
+                                      borderRadius: '5px',
+                                      display: 'inline-flex',
+                                      alignItems: 'center',
+                                      gap: '0.2rem'
+                                    }}>
+                                      <span>💵</span>
+                                      <span>{payMode} ₹{feeAmount}</span>
+                                    </span>
+                                  )}
+                                </div>
+
+                                {/* Line 5: Action Button (Consult vs Completed View) */}
+                                {isDone ? (
+                                  <div style={{
+                                    width: '100%',
+                                    backgroundColor: '#ecfdf5',
+                                    border: '1.5px solid #a7f3d0',
+                                    borderRadius: '6px',
+                                    padding: '0.35rem 0.55rem',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'space-between',
                                     marginTop: '0.15rem',
-                                    boxShadow: '0 1px 4px rgba(15,118,110,0.2)',
-                                    transition: 'all 0.15s ease'
-                                  }}
-                                  onMouseEnter={e => e.currentTarget.style.backgroundColor = '#115e59'}
-                                  onMouseLeave={e => e.currentTarget.style.backgroundColor = '#0f766e'}
-                                >
-                                  <span>⚡</span>
-                                  <span>Consult Patient</span>
-                                </button>
-                              )}
-                            </div>
-                          );
-                        })
-                      )}
-                    </div>
+                                    boxShadow: '0 1px 2px rgba(0,0,0,0.03)'
+                                  }}>
+                                    <span style={{ fontSize: '0.75rem', fontWeight: 800, color: '#065f46', display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
+                                      <span>✓</span>
+                                      <span>Consulted</span>
+                                    </span>
+                                    {matchingRx ? (
+                                      <button
+                                        type="button"
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          loadOfflinePrescription(matchingRx);
+                                          closeSidebar();
+                                          setQueueNavToast(`📄 Loaded prescription for ${matchingRx.patientName || patientName} (Ref: ${matchingRx.referenceId || refStr})`);
+                                          setTimeout(() => setQueueNavToast(null), 3500);
+                                        }}
+                                        title="Open this patient's completed prescription"
+                                        style={{
+                                          backgroundColor: '#ffffff',
+                                          border: '1.5px solid #0f766e',
+                                          borderRadius: '5px',
+                                          padding: '0.22rem 0.55rem',
+                                          fontSize: '0.74rem',
+                                          fontWeight: 800,
+                                          color: '#0f766e',
+                                          cursor: 'pointer',
+                                          display: 'inline-flex',
+                                          alignItems: 'center',
+                                          gap: '0.25rem',
+                                          boxShadow: '0 1px 3px rgba(15,118,110,0.12)',
+                                          transition: 'all 0.15s ease'
+                                        }}
+                                        onMouseEnter={e => { e.currentTarget.style.backgroundColor = '#0f766e'; e.currentTarget.style.color = '#ffffff'; }}
+                                        onMouseLeave={e => { e.currentTarget.style.backgroundColor = '#ffffff'; e.currentTarget.style.color = '#0f766e'; }}
+                                      >
+                                        <span>📄</span>
+                                        <span>View Rx</span>
+                                      </button>
+                                    ) : null}
+                                  </div>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      startConsultationFromQueue(qPatient);
+                                      closeSidebar();
+                                    }}
+                                    style={{
+                                      width: '100%',
+                                      backgroundColor: '#0f766e',
+                                      color: '#ffffff',
+                                      border: 'none',
+                                      borderRadius: '6px',
+                                      padding: '0.35rem 0.5rem',
+                                      fontSize: '0.78rem',
+                                      fontWeight: 800,
+                                      cursor: 'pointer',
+                                      display: 'flex',
+                                      alignItems: 'center',
+                                      justifyContent: 'center',
+                                      gap: '0.3rem',
+                                      marginTop: '0.15rem',
+                                      boxShadow: '0 1px 4px rgba(15,118,110,0.2)',
+                                      transition: 'all 0.15s ease'
+                                    }}
+                                    onMouseEnter={e => e.currentTarget.style.backgroundColor = '#115e59'}
+                                    onMouseLeave={e => e.currentTarget.style.backgroundColor = '#0f766e'}
+                                  >
+                                    <span>⚡</span>
+                                    <span>Consult Patient</span>
+                                  </button>
+                                )}
+                              </div>
+                            );
+                          })
+                        )}
+                      </div>
                     </>
                   );
                 })()}
@@ -5703,7 +5929,7 @@ export default function App() {
                         </span>
                       </div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
-                        <button 
+                        <button
                           type="button"
                           onClick={fetchMedicines}
                           title="Refresh Medicines from DB"
@@ -5711,7 +5937,7 @@ export default function App() {
                         >
                           ↻
                         </button>
-                        <button 
+                        <button
                           type="button"
                           onClick={closeSidebar}
                           title="Collapse Sidebar"
@@ -5807,7 +6033,7 @@ export default function App() {
                               };
                               setMedicinesList(prev => {
                                 const next = [newEntry, ...(prev || [])];
-                                try { localStorage.setItem('cached_doctor_medicines', JSON.stringify(next)); } catch(e){}
+                                try { localStorage.setItem('cached_doctor_medicines', JSON.stringify(next)); } catch (e) { }
                                 return next;
                               });
                               setQuickNewMed({ name: '', composition: '', dosage: '', timing: '' });
@@ -5844,7 +6070,7 @@ export default function App() {
                           if (!medSidebarSearch.trim()) return true;
                           const q = medSidebarSearch.toLowerCase();
                           return (m.name || '').toLowerCase().includes(q) ||
-                                 (m.composition || '').toLowerCase().includes(q);
+                            (m.composition || '').toLowerCase().includes(q);
                         })
                         .map(med => (
                           <div
@@ -5958,7 +6184,7 @@ export default function App() {
                       </div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
                         {appointments && appointments.length > 0 && (
-                          <button 
+                          <button
                             type="button"
                             onClick={clearAllAppointments}
                             title="Remove All Online Appointments"
@@ -5983,7 +6209,7 @@ export default function App() {
                             <span>Clear All</span>
                           </button>
                         )}
-                        <button 
+                        <button
                           type="button"
                           onClick={fetchAppointments}
                           title="Refresh Appointments"
@@ -5991,7 +6217,7 @@ export default function App() {
                         >
                           ↻
                         </button>
-                        <button 
+                        <button
                           type="button"
                           onClick={closeSidebar}
                           title="Collapse Sidebar"
@@ -6023,7 +6249,7 @@ export default function App() {
                           <div style={{ fontSize: '2.4rem', marginBottom: '0.5rem' }}>📹</div>
                           <div style={{ fontWeight: 800, fontSize: '0.94rem', color: '#0f172a' }}>No Online Appointments</div>
                           <div style={{ fontSize: '0.78rem', marginTop: '0.35rem', color: '#64748b', lineHeight: 1.45 }}>
-                            No online video appointments scheduled.<br/>Online consultations booked by patients will appear here live.
+                            No online video appointments scheduled.<br />Online consultations booked by patients will appear here live.
                           </div>
                         </div>
                       ) : (
@@ -6031,7 +6257,7 @@ export default function App() {
                           const pName = apt.patientName || apt.patient_name || 'Patient';
                           const apptId = apt.id || apt.bookingId;
                           return (
-                            <div 
+                            <div
                               key={apptId}
                               className="rx-queue-card"
                               style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}
@@ -6134,7 +6360,7 @@ export default function App() {
                         <span style={{ fontSize: '1rem' }}>📊</span>
                         <strong style={{ fontSize: '0.85rem', color: '#1e293b' }}>Analytics & Stats</strong>
                       </div>
-                      <button 
+                      <button
                         type="button"
                         onClick={closeSidebar}
                         title="Collapse Sidebar"
@@ -6225,7 +6451,7 @@ export default function App() {
 
             {/* Layout Settings Drawer (Overlaps the left side so the right-side Letterhead preview remains 100% visible) */}
             {activeRailSection === 'settings' && (
-              <div 
+              <div
                 className="no-print"
                 style={{
                   position: 'absolute',
@@ -6247,7 +6473,7 @@ export default function App() {
                     <span style={{ fontSize: '1rem' }}>⚙️</span>
                     <strong style={{ fontSize: '0.9rem', color: '#1e293b' }}>Layout Settings</strong>
                   </div>
-                  <button 
+                  <button
                     type="button"
                     onClick={closeSidebar}
                     title="Collapse Sidebar"
@@ -6279,7 +6505,7 @@ export default function App() {
             )}
 
             {/* 2. Center Column: New Prescription Form */}
-            <form 
+            <form
               onSubmit={saveOfflinePrescription}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && e.target.tagName !== 'TEXTAREA') {
@@ -6377,7 +6603,7 @@ export default function App() {
               {/* Patient Details & Vitals Card */}
               <div className="rx-card">
                 <span className="rx-card-label">Patient</span>
-                
+
                 {/* Interactive Shared Family Phone Switcher */}
                 {otherFamilyMembersWithSamePhone.length > 0 && (
                   <div style={{
@@ -6440,7 +6666,7 @@ export default function App() {
                 <div style={{ display: 'grid', gridTemplateColumns: '1.3fr 1.1fr 0.65fr 0.85fr 1fr', gap: '0.65rem', marginBottom: '0.65rem' }}>
                   <div>
                     <label style={{ fontSize: '0.7rem', fontWeight: 700, color: '#64748b', display: 'block', marginBottom: '0.2rem' }}>NAME</label>
-                    <input 
+                    <input
                       type="text"
                       className="rx-input"
                       placeholder="Full name"
@@ -6451,7 +6677,7 @@ export default function App() {
                   </div>
                   <div>
                     <label style={{ fontSize: '0.7rem', fontWeight: 700, color: '#64748b', display: 'block', marginBottom: '0.2rem' }}>MOBILE</label>
-                    <input 
+                    <input
                       type="text"
                       className="rx-input"
                       placeholder="10-digit number"
@@ -6461,7 +6687,7 @@ export default function App() {
                   </div>
                   <div>
                     <label style={{ fontSize: '0.7rem', fontWeight: 700, color: '#64748b', display: 'block', marginBottom: '0.2rem' }}>AGE</label>
-                    <input 
+                    <input
                       type="text"
                       className="rx-input"
                       placeholder="Yrs"
@@ -6471,7 +6697,7 @@ export default function App() {
                   </div>
                   <div>
                     <label style={{ fontSize: '0.7rem', fontWeight: 700, color: '#64748b', display: 'block', marginBottom: '0.2rem' }}>SEX</label>
-                    <select 
+                    <select
                       className="rx-input"
                       value={offlineForm.patientGender}
                       onChange={e => setOfflineForm(prev => ({ ...prev, patientGender: e.target.value }))}
@@ -6483,7 +6709,7 @@ export default function App() {
                   </div>
                   <div>
                     <label style={{ fontSize: '0.7rem', fontWeight: 700, color: '#64748b', display: 'block', marginBottom: '0.2rem' }}>VISIT DATE</label>
-                    <input 
+                    <input
                       type="date"
                       className="rx-input"
                       value={offlineForm.consultDate || getLocalDateStr()}
@@ -6496,7 +6722,7 @@ export default function App() {
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: '0.65rem' }}>
                   <div>
                     <label style={{ fontSize: '0.7rem', fontWeight: 700, color: '#64748b', display: 'block', marginBottom: '0.2rem' }}>BP</label>
-                    <input 
+                    <input
                       type="text"
                       className="rx-input"
                       placeholder="120/80"
@@ -6506,7 +6732,7 @@ export default function App() {
                   </div>
                   <div>
                     <label style={{ fontSize: '0.7rem', fontWeight: 700, color: '#64748b', display: 'block', marginBottom: '0.2rem' }}>PULSE</label>
-                    <input 
+                    <input
                       type="text"
                       className="rx-input"
                       placeholder="72"
@@ -6516,7 +6742,7 @@ export default function App() {
                   </div>
                   <div>
                     <label style={{ fontSize: '0.7rem', fontWeight: 700, color: '#64748b', display: 'block', marginBottom: '0.2rem' }}>WEIGHT</label>
-                    <input 
+                    <input
                       type="text"
                       className="rx-input"
                       placeholder="68"
@@ -6526,7 +6752,7 @@ export default function App() {
                   </div>
                   <div>
                     <label style={{ fontSize: '0.7rem', fontWeight: 700, color: '#64748b', display: 'block', marginBottom: '0.2rem' }}>SUGAR</label>
-                    <input 
+                    <input
                       type="text"
                       className="rx-input"
                       placeholder="mg/dL"
@@ -6539,71 +6765,508 @@ export default function App() {
 
               {/* Complaints & Diagnosis (2 columns) */}
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
-                <div className="rx-card" style={{ display: 'flex', flexDirection: 'column' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem' }}>
+                <div ref={symptomCardRef} className="rx-card" style={{ display: 'flex', flexDirection: 'column', position: 'relative' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem', gap: '0.35rem' }}>
                     <span className="rx-card-label" style={{ margin: 0 }}>COMPLAINTS</span>
-                    <button 
-                      type="button"
-                      onClick={() => setShowSymptomDrawer(!showSymptomDrawer)}
-                      style={{
-                        padding: '0.15rem 0.5rem',
-                        fontSize: '0.72rem',
-                        fontWeight: 700,
-                        backgroundColor: showSymptomDrawer ? '#0f766e' : '#f0fdfa',
-                        color: showSymptomDrawer ? '#ffffff' : '#0f766e',
-                        border: '1px solid #99f6e4',
-                        borderRadius: '4px',
-                        cursor: 'pointer',
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '0.25rem'
-                      }}
-                    >
-                      ⚡ Symptoms
-                    </button>
-                  </div>
-                  {showSymptomDrawer && (
-                    <div style={{ marginBottom: '0.5rem', padding: '0.5rem', backgroundColor: '#f8fafc', borderRadius: '6px', border: '1px solid #ccfbf1', display: 'flex', flexWrap: 'wrap', gap: '0.35rem' }}>
-                      {['Headache', 'Anxiety', 'Insomnia', 'Fatigue', 'Restlessness', 'Mood swings'].map(sym => (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
+                      {offlineForm.chiefComplaints && (
                         <button
-                          key={sym}
                           type="button"
-                          onClick={() => {
-                            setOfflineForm(prev => ({
-                              ...prev,
-                              chiefComplaints: prev.chiefComplaints ? `${prev.chiefComplaints}, ${sym}` : sym
-                            }));
-                          }}
-                          style={{ fontSize: '0.72rem', padding: '0.15rem 0.45rem', backgroundColor: '#ffffff', border: '1px solid #cbd5e1', borderRadius: '4px', cursor: 'pointer' }}
+                          onClick={() => setOfflineForm(prev => ({ ...prev, chiefComplaints: '' }))}
+                          title="Clear complaints"
+                          style={{ fontSize: '0.68rem', padding: '0.12rem 0.38rem', backgroundColor: '#fff1f2', color: '#be123c', border: '1px solid #fecdd3', borderRadius: '4px', cursor: 'pointer', fontWeight: 700 }}
                         >
-                          + {sym}
+                          Clear
                         </button>
-                      ))}
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const next = !showSymptomDrawer;
+                          setShowSymptomDrawer(next);
+                          setShowDiagnosisDrawer(false);
+                          if (next) {
+                            setTimeout(() => symptomSearchInputRef.current?.focus(), 30);
+                          }
+                        }}
+                        style={{
+                          padding: '0.15rem 0.55rem',
+                          fontSize: '0.72rem',
+                          fontWeight: 700,
+                          backgroundColor: showSymptomDrawer ? '#0f766e' : '#f0fdfa',
+                          color: showSymptomDrawer ? '#ffffff' : '#0f766e',
+                          border: '1px solid #99f6e4',
+                          borderRadius: '4px',
+                          cursor: 'pointer',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '0.25rem'
+                        }}
+                      >
+                        ⚡ Symptoms
+                      </button>
                     </div>
-                  )}
-                  <textarea 
+                  </div>
+
+                  {/* Overflowing Floating Complaints Picker Popover */}
+                  {showSymptomDrawer && (() => {
+                    const q = symptomSearchQuery.trim().toLowerCase();
+                    const allTemplateItems = (symptomTemplates || []).flatMap(cat =>
+                      (cat.symptoms || []).map(sym => ({ text: sym, category: cat.category, icon: cat.icon }))
+                    );
+                    const filteredHistory = q
+                      ? historicalComplaints.filter(h => h.text.toLowerCase().includes(q))
+                      : historicalComplaints;
+                    const activeCatObj = (symptomTemplates || []).find(c => c.id === activeSymptomCat) || symptomTemplates[0];
+                    const filteredCatItems = q
+                      ? allTemplateItems.filter(item => item.text.toLowerCase().includes(q) || item.category.toLowerCase().includes(q))
+                      : (activeCatObj?.symptoms || []).map(s => ({ text: s, category: activeCatObj.category, icon: activeCatObj.icon }));
+
+                    return (
+                      <div
+                        style={{
+                          position: 'absolute',
+                          top: '2.25rem',
+                          left: 0,
+                          width: '440px',
+                          maxWidth: '90vw',
+                          backgroundColor: '#ffffff',
+                          border: '1.5px solid #0f766e',
+                          borderRadius: '10px',
+                          boxShadow: '0 18px 40px rgba(15, 23, 42, 0.22)',
+                          zIndex: 9990,
+                          padding: '0.7rem',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: '0.55rem'
+                        }}
+                      >
+                        {/* Header + Search */}
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                          <input
+                            ref={symptomSearchInputRef}
+                            type="text"
+                            placeholder={`Search ${historicalComplaints.length} patient records & templates...`}
+                            value={symptomSearchQuery}
+                            onChange={e => setSymptomSearchQuery(e.target.value)}
+                            style={{
+                              flex: 1,
+                              padding: '0.38rem 0.6rem',
+                              fontSize: '0.78rem',
+                              border: '1.5px solid #cbd5e1',
+                              borderRadius: '6px',
+                              outline: 'none'
+                            }}
+                          />
+                          {symptomSearchQuery && (
+                            <button
+                              type="button"
+                              onClick={() => setSymptomSearchQuery('')}
+                              style={{ padding: '0.28rem 0.5rem', fontSize: '0.72rem', backgroundColor: '#f1f5f9', border: '1px solid #cbd5e1', borderRadius: '6px', cursor: 'pointer', fontWeight: 700 }}
+                            >
+                              ✕
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => setShowSymptomDrawer(false)}
+                            style={{ padding: '0.32rem 0.65rem', fontSize: '0.74rem', backgroundColor: '#0f766e', color: '#ffffff', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: 800 }}
+                          >
+                            Done
+                          </button>
+                        </div>
+
+                        {/* Quick Clinical Bundles */}
+                        {!q && (
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', flexWrap: 'wrap', paddingBottom: '0.35rem', borderBottom: '1px solid #f1f5f9' }}>
+                            <span style={{ fontSize: '0.65rem', fontWeight: 800, color: '#64748b', textTransform: 'uppercase' }}>Bundles:</span>
+                            {COMPLAINT_QUICK_BUNDLES.map(b => (
+                              <button
+                                key={b.label}
+                                type="button"
+                                onClick={() => applyComplaintBundle(b.items)}
+                                style={{
+                                  fontSize: '0.68rem',
+                                  fontWeight: 700,
+                                  padding: '0.15rem 0.45rem',
+                                  borderRadius: '12px',
+                                  backgroundColor: '#eff6ff',
+                                  color: '#1d4ed8',
+                                  border: '1px solid #bfdbfe',
+                                  cursor: 'pointer'
+                                }}
+                                title={b.items.join(', ')}
+                              >
+                                ⚡ {b.label}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+
+                        {/* Category Tabs */}
+                        {!q && (
+                          <div style={{ display: 'flex', gap: '0.3rem', overflowX: 'auto', paddingBottom: '0.2rem' }}>
+                            <button
+                              type="button"
+                              onClick={() => setActiveSymptomCat('history')}
+                              style={{
+                                padding: '0.22rem 0.55rem',
+                                fontSize: '0.7rem',
+                                fontWeight: 800,
+                                borderRadius: '14px',
+                                whiteSpace: 'nowrap',
+                                cursor: 'pointer',
+                                border: activeSymptomCat === 'history' ? '1.5px solid #0f766e' : '1px solid #cbd5e1',
+                                backgroundColor: activeSymptomCat === 'history' ? '#0f766e' : '#f8fafc',
+                                color: activeSymptomCat === 'history' ? '#ffffff' : '#334155'
+                              }}
+                            >
+                              ⭐ Top Used ({historicalComplaints.length})
+                            </button>
+                            {(symptomTemplates || []).map(cat => (
+                              <button
+                                key={cat.id}
+                                type="button"
+                                onClick={() => setActiveSymptomCat(cat.id)}
+                                style={{
+                                  padding: '0.22rem 0.55rem',
+                                  fontSize: '0.7rem',
+                                  fontWeight: 700,
+                                  borderRadius: '14px',
+                                  whiteSpace: 'nowrap',
+                                  cursor: 'pointer',
+                                  border: activeSymptomCat === cat.id ? '1.5px solid #0f766e' : '1px solid #cbd5e1',
+                                  backgroundColor: activeSymptomCat === cat.id ? '#0f766e' : '#f8fafc',
+                                  color: activeSymptomCat === cat.id ? '#ffffff' : '#334155'
+                                }}
+                              >
+                                {cat.icon} {cat.category}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+
+                        {/* Click-to-Add Chips Area */}
+                        <div style={{ maxHeight: '220px', overflowY: 'auto', display: 'flex', flexWrap: 'wrap', gap: '0.35rem', alignContent: 'flex-start', paddingRight: '0.2rem' }}>
+                          {(q || activeSymptomCat === 'history') && filteredHistory.map(item => {
+                            const checked = isSymptomChecked(item.text);
+                            return (
+                              <button
+                                key={`hist-${item.text}`}
+                                type="button"
+                                onClick={() => toggleSymptom(item.text)}
+                                style={{
+                                  fontSize: '0.73rem',
+                                  padding: '0.22rem 0.52rem',
+                                  borderRadius: '6px',
+                                  cursor: 'pointer',
+                                  fontWeight: checked ? 800 : 600,
+                                  backgroundColor: checked ? '#0f766e' : '#f8fafc',
+                                  color: checked ? '#ffffff' : '#0f172a',
+                                  border: checked ? '1.5px solid #0f766e' : '1px solid #cbd5e1',
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: '0.3rem'
+                                }}
+                              >
+                                <span>{checked ? '✓' : '+'} {item.text}</span>
+                                <span style={{ fontSize: '0.62rem', opacity: checked ? 0.9 : 0.65, backgroundColor: checked ? 'rgba(255,255,255,0.2)' : '#e2e8f0', padding: '0.02rem 0.3rem', borderRadius: '8px' }}>
+                                  {item.count}×
+                                </span>
+                              </button>
+                            );
+                          })}
+
+                          {(q || activeSymptomCat !== 'history') && filteredCatItems.map((item, i) => {
+                            const checked = isSymptomChecked(item.text);
+                            return (
+                              <button
+                                key={`tpl-${item.text}-${i}`}
+                                type="button"
+                                onClick={() => toggleSymptom(item.text)}
+                                style={{
+                                  fontSize: '0.73rem',
+                                  padding: '0.22rem 0.52rem',
+                                  borderRadius: '6px',
+                                  cursor: 'pointer',
+                                  fontWeight: checked ? 800 : 600,
+                                  backgroundColor: checked ? '#0f766e' : '#ffffff',
+                                  color: checked ? '#ffffff' : '#1e293b',
+                                  border: checked ? '1.5px solid #0f766e' : '1px solid #cbd5e1'
+                                }}
+                              >
+                                {checked ? '✓' : '+'} {item.text}
+                              </button>
+                            );
+                          })}
+
+                          {q && filteredHistory.length === 0 && filteredCatItems.length === 0 && (
+                            <div style={{ fontSize: '0.75rem', color: '#64748b', padding: '0.5rem', width: '100%', textAlign: 'center' }}>
+                              No matches for "{symptomSearchQuery}".{' '}
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  toggleSymptom(symptomSearchQuery);
+                                  setSymptomSearchQuery('');
+                                }}
+                                style={{ color: '#0f766e', fontWeight: 800, background: 'none', border: 'none', cursor: 'pointer', textDecoration: 'underline' }}
+                              >
+                                + Add "{symptomSearchQuery.trim()}"
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })()}
+
+                  <textarea
                     ref={chiefComplaintsInputRef}
                     className="rx-input"
                     rows="3"
-                    placeholder="Tap Symptoms to add in one click"
+                    placeholder="Click ⚡ Symptoms to pick from 263+ records or type manually..."
                     value={offlineForm.chiefComplaints}
                     onChange={e => setOfflineForm(prev => ({ ...prev, chiefComplaints: e.target.value }))}
                     style={{ resize: 'vertical', flex: 1 }}
                   />
                 </div>
 
-                <div className="rx-card" style={{ display: 'flex', flexDirection: 'column' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem' }}>
+                <div ref={diagnosisCardRef} className="rx-card" style={{ display: 'flex', flexDirection: 'column', position: 'relative' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem', gap: '0.35rem' }}>
                     <span className="rx-card-label" style={{ margin: 0 }}>DIAGNOSIS</span>
-                    <span style={{ fontSize: '0.7rem', color: '#64748b', fontWeight: 700, backgroundColor: '#f1f5f9', border: '1px solid #cbd5e1', padding: '0.05rem 0.35rem', borderRadius: '3px' }}>
-                      Alt D
-                    </span>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
+                      {offlineForm.diagnosis && (
+                        <button
+                          type="button"
+                          onClick={() => setOfflineForm(prev => ({ ...prev, diagnosis: '' }))}
+                          title="Clear diagnosis"
+                          style={{ fontSize: '0.68rem', padding: '0.12rem 0.38rem', backgroundColor: '#fff1f2', color: '#be123c', border: '1px solid #fecdd3', borderRadius: '4px', cursor: 'pointer', fontWeight: 700 }}
+                        >
+                          Clear
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const next = !showDiagnosisDrawer;
+                          setShowDiagnosisDrawer(next);
+                          setShowSymptomDrawer(false);
+                          if (next) {
+                            setTimeout(() => diagnosisSearchInputRef.current?.focus(), 30);
+                          }
+                        }}
+                        style={{
+                          padding: '0.15rem 0.55rem',
+                          fontSize: '0.72rem',
+                          fontWeight: 700,
+                          backgroundColor: showDiagnosisDrawer ? '#0f766e' : '#f0fdfa',
+                          color: showDiagnosisDrawer ? '#ffffff' : '#0f766e',
+                          border: '1px solid #99f6e4',
+                          borderRadius: '4px',
+                          cursor: 'pointer',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '0.25rem'
+                        }}
+                      >
+                        🩺 Templates
+                      </button>
+                      <span style={{ fontSize: '0.68rem', color: '#64748b', fontWeight: 700, backgroundColor: '#f1f5f9', border: '1px solid #cbd5e1', padding: '0.05rem 0.32rem', borderRadius: '3px' }}>
+                        Alt D
+                      </span>
+                    </div>
                   </div>
-                  <textarea 
+
+                  {/* Overflowing Floating Diagnosis Picker Popover */}
+                  {showDiagnosisDrawer && (() => {
+                    const q = diagnosisSearchQuery.trim().toLowerCase();
+                    const allDiagTemplates = DEFAULT_DIAGNOSIS_TEMPLATES.flatMap(cat =>
+                      cat.diagnoses.map(d => ({ text: d, category: cat.category, icon: cat.icon }))
+                    );
+                    const filteredHistDiag = q
+                      ? historicalDiagnoses.filter(h => h.text.toLowerCase().includes(q))
+                      : historicalDiagnoses;
+                    const activeCatObj = DEFAULT_DIAGNOSIS_TEMPLATES.find(c => c.id === activeDiagnosisCat) || DEFAULT_DIAGNOSIS_TEMPLATES[0];
+                    const filteredCatDiag = q
+                      ? allDiagTemplates.filter(item => item.text.toLowerCase().includes(q) || item.category.toLowerCase().includes(q))
+                      : activeCatObj.diagnoses.map(d => ({ text: d, category: activeCatObj.category, icon: activeCatObj.icon }));
+
+                    return (
+                      <div
+                        style={{
+                          position: 'absolute',
+                          top: '2.25rem',
+                          right: 0,
+                          width: '440px',
+                          maxWidth: '90vw',
+                          backgroundColor: '#ffffff',
+                          border: '1.5px solid #0f766e',
+                          borderRadius: '10px',
+                          boxShadow: '0 18px 40px rgba(15, 23, 42, 0.22)',
+                          zIndex: 9990,
+                          padding: '0.7rem',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: '0.55rem'
+                        }}
+                      >
+                        {/* Header + Search */}
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                          <input
+                            ref={diagnosisSearchInputRef}
+                            type="text"
+                            placeholder={`Search ${historicalDiagnoses.length} patient diagnoses & templates...`}
+                            value={diagnosisSearchQuery}
+                            onChange={e => setDiagnosisSearchQuery(e.target.value)}
+                            style={{
+                              flex: 1,
+                              padding: '0.38rem 0.6rem',
+                              fontSize: '0.78rem',
+                              border: '1.5px solid #cbd5e1',
+                              borderRadius: '6px',
+                              outline: 'none'
+                            }}
+                          />
+                          {diagnosisSearchQuery && (
+                            <button
+                              type="button"
+                              onClick={() => setDiagnosisSearchQuery('')}
+                              style={{ padding: '0.28rem 0.5rem', fontSize: '0.72rem', backgroundColor: '#f1f5f9', border: '1px solid #cbd5e1', borderRadius: '6px', cursor: 'pointer', fontWeight: 700 }}
+                            >
+                              ✕
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => setShowDiagnosisDrawer(false)}
+                            style={{ padding: '0.32rem 0.65rem', fontSize: '0.74rem', backgroundColor: '#0f766e', color: '#ffffff', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: 800 }}
+                          >
+                            Done
+                          </button>
+                        </div>
+
+                        {/* Category Tabs */}
+                        {!q && (
+                          <div style={{ display: 'flex', gap: '0.3rem', overflowX: 'auto', paddingBottom: '0.2rem' }}>
+                            <button
+                              type="button"
+                              onClick={() => setActiveDiagnosisCat('history')}
+                              style={{
+                                padding: '0.22rem 0.55rem',
+                                fontSize: '0.7rem',
+                                fontWeight: 800,
+                                borderRadius: '14px',
+                                whiteSpace: 'nowrap',
+                                cursor: 'pointer',
+                                border: activeDiagnosisCat === 'history' ? '1.5px solid #0f766e' : '1px solid #cbd5e1',
+                                backgroundColor: activeDiagnosisCat === 'history' ? '#0f766e' : '#f8fafc',
+                                color: activeDiagnosisCat === 'history' ? '#ffffff' : '#334155'
+                              }}
+                            >
+                              ⭐ Top Used ({historicalDiagnoses.length})
+                            </button>
+                            {DEFAULT_DIAGNOSIS_TEMPLATES.map(cat => (
+                              <button
+                                key={cat.id}
+                                type="button"
+                                onClick={() => setActiveDiagnosisCat(cat.id)}
+                                style={{
+                                  padding: '0.22rem 0.55rem',
+                                  fontSize: '0.7rem',
+                                  fontWeight: 700,
+                                  borderRadius: '14px',
+                                  whiteSpace: 'nowrap',
+                                  cursor: 'pointer',
+                                  border: activeDiagnosisCat === cat.id ? '1.5px solid #0f766e' : '1px solid #cbd5e1',
+                                  backgroundColor: activeDiagnosisCat === cat.id ? '#0f766e' : '#f8fafc',
+                                  color: activeDiagnosisCat === cat.id ? '#ffffff' : '#334155'
+                                }}
+                              >
+                                {cat.icon} {cat.category}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+
+                        {/* Click-to-Add Chips Area */}
+                        <div style={{ maxHeight: '220px', overflowY: 'auto', display: 'flex', flexWrap: 'wrap', gap: '0.35rem', alignContent: 'flex-start', paddingRight: '0.2rem' }}>
+                          {(q || activeDiagnosisCat === 'history') && filteredHistDiag.map(item => {
+                            const checked = isDiagnosisChecked(item.text);
+                            return (
+                              <button
+                                key={`hist-diag-${item.text}`}
+                                type="button"
+                                onClick={() => toggleDiagnosis(item.text)}
+                                style={{
+                                  fontSize: '0.73rem',
+                                  padding: '0.22rem 0.52rem',
+                                  borderRadius: '6px',
+                                  cursor: 'pointer',
+                                  fontWeight: checked ? 800 : 600,
+                                  backgroundColor: checked ? '#0f766e' : '#f8fafc',
+                                  color: checked ? '#ffffff' : '#0f172a',
+                                  border: checked ? '1.5px solid #0f766e' : '1px solid #cbd5e1',
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: '0.3rem'
+                                }}
+                              >
+                                <span>{checked ? '✓' : '+'} {item.text}</span>
+                                <span style={{ fontSize: '0.62rem', opacity: checked ? 0.9 : 0.65, backgroundColor: checked ? 'rgba(255,255,255,0.2)' : '#e2e8f0', padding: '0.02rem 0.3rem', borderRadius: '8px' }}>
+                                  {item.count}×
+                                </span>
+                              </button>
+                            );
+                          })}
+
+                          {(q || activeDiagnosisCat !== 'history') && filteredCatDiag.map((item, i) => {
+                            const checked = isDiagnosisChecked(item.text);
+                            return (
+                              <button
+                                key={`tpl-diag-${item.text}-${i}`}
+                                type="button"
+                                onClick={() => toggleDiagnosis(item.text)}
+                                style={{
+                                  fontSize: '0.73rem',
+                                  padding: '0.22rem 0.52rem',
+                                  borderRadius: '6px',
+                                  cursor: 'pointer',
+                                  fontWeight: checked ? 800 : 600,
+                                  backgroundColor: checked ? '#0f766e' : '#ffffff',
+                                  color: checked ? '#ffffff' : '#1e293b',
+                                  border: checked ? '1.5px solid #0f766e' : '1px solid #cbd5e1'
+                                }}
+                              >
+                                {checked ? '✓' : '+'} {item.text}
+                              </button>
+                            );
+                          })}
+
+                          {q && filteredHistDiag.length === 0 && filteredCatDiag.length === 0 && (
+                            <div style={{ fontSize: '0.75rem', color: '#64748b', padding: '0.5rem', width: '100%', textAlign: 'center' }}>
+                              No matches for "{diagnosisSearchQuery}".{' '}
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  toggleDiagnosis(diagnosisSearchQuery);
+                                  setDiagnosisSearchQuery('');
+                                }}
+                                style={{ color: '#0f766e', fontWeight: 800, background: 'none', border: 'none', cursor: 'pointer', textDecoration: 'underline' }}
+                              >
+                                + Add "{diagnosisSearchQuery.trim()}"
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })()}
+
+                  <textarea
                     ref={diagnosisInputRef}
                     className="rx-input"
                     rows="3"
-                    placeholder="e.g. Mild anxiety with insomnia"
+                    placeholder="Click 🩺 Templates to pick from 263+ records or type manually..."
                     value={offlineForm.diagnosis}
                     onChange={e => setOfflineForm(prev => ({ ...prev, diagnosis: e.target.value }))}
                     style={{ resize: 'vertical', flex: 1 }}
@@ -6615,7 +7278,7 @@ export default function App() {
               <div className="rx-card">
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.65rem', flexWrap: 'wrap', gap: '0.5rem' }}>
                   <strong style={{ fontSize: '0.9rem', color: '#1e293b' }}>Medicines</strong>
-                  
+
                   {/* Language Pills */}
                   <div style={{ display: 'flex', gap: '0.35rem', alignItems: 'center' }}>
                     <button
@@ -6657,7 +7320,7 @@ export default function App() {
                 <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: '0.65rem', marginBottom: '0.5rem', position: 'relative' }}>
                   <div style={{ position: 'relative' }}>
                     <label style={{ fontSize: '0.68rem', fontWeight: 700, color: '#64748b', display: 'block', marginBottom: '0.2rem' }}>MEDICINE</label>
-                    <input 
+                    <input
                       ref={medNameInputRef}
                       type="text"
                       className="rx-input"
@@ -6718,7 +7381,7 @@ export default function App() {
                     />
                     {/* Medicine Autocomplete Dropdown */}
                     {Boolean(activeSearchIndex === 999 && tempMed.name && filteredMeds.length > 0) && (
-                      <div 
+                      <div
                         ref={medDropdownRef}
                         style={{
                           position: 'absolute',
@@ -6737,7 +7400,7 @@ export default function App() {
                         {filteredMeds.map((m, idx) => {
                           const isHighlighted = medHighlightedIndex === idx;
                           return (
-                            <div 
+                            <div
                               key={m.id || idx}
                               onMouseDown={e => {
                                 e.preventDefault();
@@ -6773,7 +7436,7 @@ export default function App() {
                   </div>
                   <div>
                     <label style={{ fontSize: '0.68rem', fontWeight: 700, color: '#64748b', display: 'block', marginBottom: '0.2rem' }}>COMPOSITION (GENERIC)</label>
-                    <input 
+                    <input
                       type="text"
                       className="rx-input"
                       placeholder="Optional"
@@ -6787,7 +7450,7 @@ export default function App() {
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.6fr 100px', gap: '0.65rem', marginBottom: '0.65rem', alignItems: 'end' }}>
                   <div>
                     <label style={{ fontSize: '0.68rem', fontWeight: 700, color: '#64748b', display: 'block', marginBottom: '0.2rem' }}>DOSAGE</label>
-                    <input 
+                    <input
                       ref={medDosageInputRef}
                       type="text"
                       className="rx-input"
@@ -6805,7 +7468,7 @@ export default function App() {
                   </div>
                   <div>
                     <label style={{ fontSize: '0.68rem', fontWeight: 700, color: '#64748b', display: 'block', marginBottom: '0.2rem' }}>FREQUENCY & INSTRUCTIONS - auto-detect</label>
-                    <input 
+                    <input
                       ref={medFrequencyInputRef}
                       type="text"
                       className="rx-input"
@@ -7100,7 +7763,7 @@ export default function App() {
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
                 <div className="rx-card">
                   <span className="rx-card-label" style={{ color: '#c2410c' }}>TESTS REQUIRED (PRINTED ON RX)</span>
-                  <textarea 
+                  <textarea
                     className="rx-input"
                     rows="2"
                     placeholder="e.g. CERVICAL X RAY AP AND LATERAL VIEW, CBC, Thyroid Profile"
@@ -7111,7 +7774,7 @@ export default function App() {
                 </div>
                 <div className="rx-card">
                   <span className="rx-card-label">ADVICE & FOLLOW-UP</span>
-                  <textarea 
+                  <textarea
                     className="rx-input"
                     rows="2"
                     placeholder="Breathing exercises daily. Follow up in 2 weeks."
@@ -7129,7 +7792,7 @@ export default function App() {
                     <span>🔒</span>
                     <span>PRIVATE DOCTOR NOTES & REFERRALS (CONFIDENTIAL · ONLY VISIBLE TO DOCTOR · NEVER PRINTED)</span>
                   </span>
-                  <textarea 
+                  <textarea
                     rows="2"
                     placeholder="Internal personal notes, private observations, referrals, reminders (Strictly private to doctor)"
                     value={offlineForm.privateNotes}
@@ -7142,8 +7805,8 @@ export default function App() {
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem' }}>
                       <span className="rx-card-label" style={{ marginBottom: 0 }}>NEXT FOLLOW-UP</span>
                       {offlineForm.followUpDate && (
-                        <button 
-                          type="button" 
+                        <button
+                          type="button"
                           onClick={() => setOfflineForm(prev => ({ ...prev, followUpDate: '' }))}
                           style={{ background: '#fef2f2', border: '1px solid #fecaca', color: '#dc2626', fontSize: '0.72rem', cursor: 'pointer', padding: '0.1rem 0.45rem', fontWeight: 700, borderRadius: '4px' }}
                           title="Clear follow-up date"
@@ -7152,8 +7815,8 @@ export default function App() {
                         </button>
                       )}
                     </div>
-                    
-                    <input 
+
+                    <input
                       type="date"
                       className="rx-input"
                       value={offlineForm.followUpDate}
@@ -7162,14 +7825,14 @@ export default function App() {
                     />
 
                     {offlineForm.followUpDate && (
-                      <div style={{ 
-                        marginTop: '0.45rem', 
-                        padding: '0.35rem 0.6rem', 
-                        backgroundColor: '#ecfdf5', 
-                        border: '1.5px solid #6ee7b7', 
-                        borderRadius: '6px', 
-                        fontSize: '0.82rem', 
-                        fontWeight: 800, 
+                      <div style={{
+                        marginTop: '0.45rem',
+                        padding: '0.35rem 0.6rem',
+                        backgroundColor: '#ecfdf5',
+                        border: '1.5px solid #6ee7b7',
+                        borderRadius: '6px',
+                        fontSize: '0.82rem',
+                        fontWeight: 800,
                         color: '#065f46',
                         display: 'flex',
                         alignItems: 'center',
@@ -7231,7 +7894,7 @@ export default function App() {
             </form>
 
             {/* 3. Right Column: Live Letterhead Preview */}
-            <div 
+            <div
               className="rx-preview-column"
               onPointerDown={() => {
                 if (activeRailSection) closeSidebar();
@@ -7242,7 +7905,7 @@ export default function App() {
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.8rem', fontWeight: 800, color: '#0f766e', flexWrap: 'wrap' }}>
                   <span>📜 Pre-Printed Letterhead</span>
                   {offlineLayout.useLetterhead && (
-                    <span 
+                    <span
                       title={`Print settings: Top clearance ${offlineLayout.letterheadTopMargin || 285}px, Bottom clearance ${offlineLayout.letterheadBottomMargin || 196}px will be applied on Print.`}
                       style={{ fontSize: '0.66rem', fontWeight: 700, backgroundColor: '#f0fdfa', border: '1px solid #99f6e4', color: '#0f766e', padding: '0.1rem 0.45rem', borderRadius: '4px' }}
                     >
@@ -7322,21 +7985,21 @@ export default function App() {
 
                   {/* Zoom Controls */}
                   <div style={{ display: 'flex', alignItems: 'center', backgroundColor: '#ffffff', border: '1px solid #cbd5e1', borderRadius: '6px', padding: '0.15rem 0.35rem', gap: '0.25rem' }}>
-                    <button 
-                      type="button" 
+                    <button
+                      type="button"
                       onClick={() => setManualScale(prev => Math.max(0.42, Number(((prev ?? autoFitScale) - 0.05).toFixed(2))))}
                       style={{ border: 'none', background: 'transparent', cursor: 'pointer', fontWeight: 800, fontSize: '0.9rem', color: '#64748b', padding: '0 0.15rem' }}
                       title="Zoom Out"
                     >-</button>
-                    <span 
+                    <span
                       onClick={() => setManualScale(null)}
                       title="Click to reset zoom to auto-fit"
                       style={{ fontSize: '0.72rem', fontWeight: 800, color: '#0f766e', minWidth: '38px', textAlign: 'center', cursor: 'pointer' }}
                     >
                       {Math.round(autoFitScale * 100)}%
                     </span>
-                    <button 
-                      type="button" 
+                    <button
+                      type="button"
                       onClick={() => setManualScale(prev => Math.min(1.0, Number(((prev ?? autoFitScale) + 0.05).toFixed(2))))}
                       style={{ border: 'none', background: 'transparent', cursor: 'pointer', fontWeight: 800, fontSize: '0.9rem', color: '#64748b', padding: '0 0.15rem' }}
                       title="Zoom In"
@@ -7370,7 +8033,7 @@ export default function App() {
               </div>
 
               {/* Scaled A4 Letterhead Sheet Container - Fixed, No Scroll */}
-              <div 
+              <div
                 style={{
                   flex: 1,
                   width: '100%',
@@ -7382,7 +8045,7 @@ export default function App() {
                   minHeight: 0
                 }}
               >
-                <div 
+                <div
                   className="preview-scale-wrapper"
                   style={{
                     width: `${Math.round(offlineLayout.pageWidth * autoFitScale)}px`,
@@ -7394,10 +8057,10 @@ export default function App() {
                     flexShrink: 0
                   }}
                 >
-                  <div 
+                  <div
                     className="printable-prescription-preview"
-                    style={{ 
-                      width: `${offlineLayout.pageWidth}px`, 
+                    style={{
+                      width: `${offlineLayout.pageWidth}px`,
                       height: `${offlineLayout.pageHeight}px`,
                       transform: `scale(${autoFitScale})`,
                       transformOrigin: 'top left',
@@ -7416,14 +8079,14 @@ export default function App() {
                     <div>
                       {/* Pre-printed Letterhead Header Space (Hidden on-screen to shift details to the top; applied automatically on print) */}
                       {offlineLayout.useLetterhead && (offlineLayout.letterheadTopMargin || 0) > 0 && (
-                        <div 
+                        <div
                           className="print-letterhead-header-clearance print-only"
-                          style={{ 
+                          style={{
                             height: `${offlineLayout.letterheadTopMargin || 285}px`,
                             flexShrink: 0,
                             display: 'none',
                             transition: 'height 0.1s ease'
-                          }} 
+                          }}
                         />
                       )}
 
@@ -7455,7 +8118,7 @@ export default function App() {
                       <div style={{ display: 'grid', gridTemplateColumns: '1.02fr 1.68fr', gap: dynamicMedStyle.bodyGap, alignItems: 'start' }}>
                         {/* Left Section Exactly Matching User Reference Mockup */}
                         <div style={{ display: 'flex', flexDirection: 'column', gap: `${Math.round((offlineLayout.rowSpacing || 12) * 0.65)}px` }}>
-                          
+
                           {/* 1. VITALS - only shown if at least one vital is recorded */}
                           {Boolean(
                             (offlineForm.bp && String(offlineForm.bp).trim()) ||
@@ -7463,38 +8126,38 @@ export default function App() {
                             (offlineForm.weight && String(offlineForm.weight).trim()) ||
                             (offlineForm.sugar && String(offlineForm.sugar).trim())
                           ) && (
-                            <div>
-                              <div style={{ fontSize: '0.80em', fontWeight: 900, color: '#be123c', letterSpacing: '0.04em', marginBottom: '0.22rem', textTransform: 'uppercase' }}>
-                                VITALS
+                              <div>
+                                <div style={{ fontSize: '0.80em', fontWeight: 900, color: '#be123c', letterSpacing: '0.04em', marginBottom: '0.22rem', textTransform: 'uppercase' }}>
+                                  VITALS
+                                </div>
+                                <div style={{ backgroundColor: '#fff1f2', border: '1.5px solid #fecdd3', borderRadius: '8px', borderLeft: '5px solid #e11d48', padding: '0.55rem 0.75rem', fontSize: '0.92em', display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                                  {offlineForm.bp && String(offlineForm.bp).trim() && (
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                      <span style={{ color: '#9f1239', fontWeight: 800, fontSize: '0.84em', letterSpacing: '0.02em' }}>BLOOD PRESSURE</span>
+                                      <span style={{ fontWeight: 800, color: '#0f172a', fontSize: '0.94em' }}>{formatBP(offlineForm.bp)}</span>
+                                    </div>
+                                  )}
+                                  {offlineForm.pulse && String(offlineForm.pulse).trim() && (
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                      <span style={{ color: '#9f1239', fontWeight: 800, fontSize: '0.84em', letterSpacing: '0.02em' }}>PULSE RATE</span>
+                                      <span style={{ fontWeight: 800, color: '#0f172a', fontSize: '0.94em' }}>{formatPulse(offlineForm.pulse)}</span>
+                                    </div>
+                                  )}
+                                  {offlineForm.weight && String(offlineForm.weight).trim() && (
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                      <span style={{ color: '#9f1239', fontWeight: 800, fontSize: '0.84em', letterSpacing: '0.02em' }}>WEIGHT</span>
+                                      <span style={{ fontWeight: 800, color: '#0f172a', fontSize: '0.94em' }}>{String(offlineForm.weight).includes('kg') ? offlineForm.weight : `${offlineForm.weight} kg`}</span>
+                                    </div>
+                                  )}
+                                  {offlineForm.sugar && String(offlineForm.sugar).trim() && (
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                      <span style={{ color: '#9f1239', fontWeight: 800, fontSize: '0.84em', letterSpacing: '0.02em' }}>BLOOD SUGAR</span>
+                                      <span style={{ fontWeight: 800, color: '#0f172a', fontSize: '0.94em' }}>{String(offlineForm.sugar).includes('mg') ? offlineForm.sugar : `${offlineForm.sugar} mg/dL`}</span>
+                                    </div>
+                                  )}
+                                </div>
                               </div>
-                              <div style={{ backgroundColor: '#fff1f2', border: '1.5px solid #fecdd3', borderRadius: '8px', borderLeft: '5px solid #e11d48', padding: '0.55rem 0.75rem', fontSize: '0.92em', display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
-                                {offlineForm.bp && String(offlineForm.bp).trim() && (
-                                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                                    <span style={{ color: '#9f1239', fontWeight: 800, fontSize: '0.84em', letterSpacing: '0.02em' }}>BLOOD PRESSURE</span>
-                                    <span style={{ fontWeight: 800, color: '#0f172a', fontSize: '0.94em' }}>{formatBP(offlineForm.bp)}</span>
-                                  </div>
-                                )}
-                                {offlineForm.pulse && String(offlineForm.pulse).trim() && (
-                                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                                    <span style={{ color: '#9f1239', fontWeight: 800, fontSize: '0.84em', letterSpacing: '0.02em' }}>PULSE RATE</span>
-                                    <span style={{ fontWeight: 800, color: '#0f172a', fontSize: '0.94em' }}>{formatPulse(offlineForm.pulse)}</span>
-                                  </div>
-                                )}
-                                {offlineForm.weight && String(offlineForm.weight).trim() && (
-                                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                                    <span style={{ color: '#9f1239', fontWeight: 800, fontSize: '0.84em', letterSpacing: '0.02em' }}>WEIGHT</span>
-                                    <span style={{ fontWeight: 800, color: '#0f172a', fontSize: '0.94em' }}>{String(offlineForm.weight).includes('kg') ? offlineForm.weight : `${offlineForm.weight} kg`}</span>
-                                  </div>
-                                )}
-                                {offlineForm.sugar && String(offlineForm.sugar).trim() && (
-                                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                                    <span style={{ color: '#9f1239', fontWeight: 800, fontSize: '0.84em', letterSpacing: '0.02em' }}>BLOOD SUGAR</span>
-                                    <span style={{ fontWeight: 800, color: '#0f172a', fontSize: '0.94em' }}>{String(offlineForm.sugar).includes('mg') ? offlineForm.sugar : `${offlineForm.sugar} mg/dL`}</span>
-                                  </div>
-                                )}
-                              </div>
-                            </div>
-                          )}
+                            )}
 
                           {/* 2. CHIEF COMPLAINTS - only shown when entered */}
                           {offlineForm.chiefComplaints && String(offlineForm.chiefComplaints).trim() ? (
@@ -7502,18 +8165,18 @@ export default function App() {
                               <div style={{ fontSize: '0.74em', fontWeight: 800, color: '#2563eb', letterSpacing: '0.04em', marginBottom: '0.2rem', textTransform: 'uppercase' }}>
                                 CHIEF COMPLAINTS
                               </div>
-                              <div style={{ 
-                                backgroundColor: '#eff6ff', 
-                                border: '1.5px solid #bfdbfe', 
-                                borderRadius: '8px', 
-                                borderLeft: '5px solid #2563eb', 
-                                padding: '0.5rem 0.7rem', 
-                                fontSize: '0.90em', 
-                                color: '#0f172a', 
-                                fontWeight: 800, 
-                                textTransform: 'uppercase', 
-                                lineHeight: 1.4, 
-                                letterSpacing: '0.01em', 
+                              <div style={{
+                                backgroundColor: '#eff6ff',
+                                border: '1.5px solid #bfdbfe',
+                                borderRadius: '8px',
+                                borderLeft: '5px solid #2563eb',
+                                padding: '0.5rem 0.7rem',
+                                fontSize: '0.90em',
+                                color: '#0f172a',
+                                fontWeight: 800,
+                                textTransform: 'uppercase',
+                                lineHeight: 1.4,
+                                letterSpacing: '0.01em',
                                 minHeight: '36px',
                                 wordBreak: 'break-word',
                                 boxSizing: 'border-box'
@@ -7529,19 +8192,19 @@ export default function App() {
                               <div style={{ fontSize: '0.74em', fontWeight: 800, color: '#0f766e', letterSpacing: '0.04em', marginBottom: '0.2rem', textTransform: 'uppercase' }}>
                                 DIAGNOSIS
                               </div>
-                              <div style={{ 
-                                backgroundColor: '#f0fdfa', 
-                                border: '1.5px solid #99f6e4', 
-                                borderRadius: '8px', 
-                                borderLeft: '5px solid #0f766e', 
-                                padding: '0.5rem 0.7rem', 
-                                fontSize: '0.90em', 
-                                color: '#0f172a', 
-                                fontWeight: 800, 
-                                textTransform: 'uppercase', 
-                                letterSpacing: '0.02em', 
-                                minHeight: '36px', 
-                                display: 'flex', 
+                              <div style={{
+                                backgroundColor: '#f0fdfa',
+                                border: '1.5px solid #99f6e4',
+                                borderRadius: '8px',
+                                borderLeft: '5px solid #0f766e',
+                                padding: '0.5rem 0.7rem',
+                                fontSize: '0.90em',
+                                color: '#0f172a',
+                                fontWeight: 800,
+                                textTransform: 'uppercase',
+                                letterSpacing: '0.02em',
+                                minHeight: '36px',
+                                display: 'flex',
                                 alignItems: 'center',
                                 wordBreak: 'break-word',
                                 boxSizing: 'border-box'
@@ -7557,21 +8220,21 @@ export default function App() {
                               <div style={{ fontSize: '0.74em', fontWeight: 800, color: '#c2410c', letterSpacing: '0.04em', marginBottom: '0.2rem', textTransform: 'uppercase' }}>
                                 TESTS REQUIRED
                               </div>
-                              <div style={{ 
-                                backgroundColor: '#fff7ed', 
-                                border: '1.5px solid #fed7aa', 
-                                borderRadius: '8px', 
-                                borderLeft: '5px solid #ea580c', 
-                                padding: '0.5rem 0.7rem', 
-                                fontSize: '0.90em', 
-                                color: '#0f172a', 
-                                fontWeight: 800, 
-                                textTransform: 'uppercase', 
-                                lineHeight: 1.4, 
-                                letterSpacing: '0.01em', 
-                                minHeight: '36px', 
-                                wordBreak: 'break-word', 
-                                boxSizing: 'border-box' 
+                              <div style={{
+                                backgroundColor: '#fff7ed',
+                                border: '1.5px solid #fed7aa',
+                                borderRadius: '8px',
+                                borderLeft: '5px solid #ea580c',
+                                padding: '0.5rem 0.7rem',
+                                fontSize: '0.90em',
+                                color: '#0f172a',
+                                fontWeight: 800,
+                                textTransform: 'uppercase',
+                                lineHeight: 1.4,
+                                letterSpacing: '0.01em',
+                                minHeight: '36px',
+                                wordBreak: 'break-word',
+                                boxSizing: 'border-box'
                               }}>
                                 {offlineForm.requiredTests.toUpperCase()}
                               </div>
@@ -7584,15 +8247,15 @@ export default function App() {
                               <div style={{ fontSize: '0.74em', fontWeight: 800, color: '#059669', letterSpacing: '0.04em', marginBottom: '0.2rem', textTransform: 'uppercase' }}>
                                 GENERAL ADVICE
                               </div>
-                              <div style={{ 
-                                backgroundColor: '#ecfdf5', 
-                                border: '1.5px solid #a7f3d0', 
-                                borderRadius: '8px', 
-                                borderLeft: '5px solid #059669', 
-                                padding: '0.5rem 0.7rem', 
-                                fontSize: '0.86em', 
-                                color: '#064e3b', 
-                                fontWeight: 700, 
+                              <div style={{
+                                backgroundColor: '#ecfdf5',
+                                border: '1.5px solid #a7f3d0',
+                                borderRadius: '8px',
+                                borderLeft: '5px solid #059669',
+                                padding: '0.5rem 0.7rem',
+                                fontSize: '0.86em',
+                                color: '#064e3b',
+                                fontWeight: 700,
                                 lineHeight: 1.45,
                                 minHeight: '36px',
                                 wordBreak: 'break-word',
@@ -7604,13 +8267,13 @@ export default function App() {
                                   </div>
                                 )}
                                 {offlineForm.followUpDate && (
-                                  <div style={{ 
-                                    marginTop: (offlineForm.advice && String(offlineForm.advice).trim()) ? '0.4rem' : '0', 
+                                  <div style={{
+                                    marginTop: (offlineForm.advice && String(offlineForm.advice).trim()) ? '0.4rem' : '0',
                                     paddingTop: (offlineForm.advice && String(offlineForm.advice).trim()) ? '0.35rem' : '0',
                                     borderTop: (offlineForm.advice && String(offlineForm.advice).trim()) ? '1.5px dashed #a7f3d0' : 'none',
-                                    color: '#065f46', 
-                                    fontSize: '1.08em', 
-                                    fontWeight: 800, 
+                                    color: '#065f46',
+                                    fontSize: '1.08em',
+                                    fontWeight: 800,
                                     letterSpacing: '0.01em',
                                     lineHeight: 1.4
                                   }}>
@@ -7628,18 +8291,18 @@ export default function App() {
 
                           {/* 6. OFFICIAL SIGNATURE LOGO (Mapped to Layout Settings) */}
                           {offlineLayout.showSignature && (
-                            <div style={{ 
-                              marginTop: '0.35rem', 
-                              display: 'flex', 
-                              flexDirection: 'column', 
+                            <div style={{
+                              marginTop: '0.35rem',
+                              display: 'flex',
+                              flexDirection: 'column',
                               alignItems: offlineLayout.signaturePosition === 'bottom-left' ? 'flex-start' : (offlineLayout.signaturePosition === 'bottom-right' ? 'flex-end' : 'center'),
                               transform: `translate(${offlineLayout.signatureXOffset || 0}px, ${offlineLayout.signatureYOffset || 0}px)`,
                               transition: 'transform 0.1s ease',
                               pointerEvents: 'none'
                             }}>
-                              <img 
-                                src="/signature.png" 
-                                alt="Dr. Priyadarshi Srivastava Signature" 
+                              <img
+                                src="/signature.png"
+                                alt="Dr. Priyadarshi Srivastava Signature"
                                 style={{ width: `${offlineLayout.signatureSize || 228}px`, maxWidth: '100%', objectFit: 'contain' }}
                               />
                             </div>
@@ -7677,9 +8340,9 @@ export default function App() {
                                 {offlineForm.medications.map((m, idx) => {
                                   const dynamicRowPadding = `${Math.round((offlineLayout.rowSpacing || 12) * 0.42)}px 0.5rem`;
                                   return (
-                                    <tr 
-                                      key={idx} 
-                                      style={{ 
+                                    <tr
+                                      key={idx}
+                                      style={{
                                         backgroundColor: idx % 2 === 1 ? '#f8fafc' : 'transparent',
                                         verticalAlign: 'top'
                                       }}
@@ -7719,14 +8382,14 @@ export default function App() {
 
                     {/* Pre-printed Letterhead Footer Space (Hidden on-screen to avoid bottom gap; applied automatically on print) */}
                     {offlineLayout.useLetterhead && (offlineLayout.letterheadBottomMargin || 0) > 0 && (
-                      <div 
+                      <div
                         className="print-letterhead-footer-clearance print-only"
-                        style={{ 
+                        style={{
                           height: `${offlineLayout.letterheadBottomMargin || 196}px`,
                           flexShrink: 0,
                           display: 'none',
                           transition: 'height 0.1s ease'
-                        }} 
+                        }}
                       />
                     )}
 
@@ -7744,7 +8407,7 @@ export default function App() {
       {selectedAppt && (
         <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(15, 23, 42, 0.6)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '2rem', zIndex: 100, overflowY: 'auto' }}>
           <div className="glass-panel" style={{ width: '100%', maxWidth: '720px', padding: '2.5rem', boxShadow: 'var(--shadow-lg)', maxHeight: '90vh', overflowY: 'auto' }}>
-            
+
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
               <h3 style={{ margin: 0, fontSize: '1.35rem', fontWeight: 800, color: 'var(--primary)' }}>Prescription Workspace</h3>
               <button className="btn btn-secondary" onClick={() => setSelectedAppt(null)} style={{ padding: '0.35rem 0.75rem', fontSize: '0.85rem' }}>✕ Close</button>
@@ -7770,11 +8433,11 @@ export default function App() {
               </div>
             ) : (
               <form onSubmit={submitPrescription} style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-                
+
                 {/* Diagnosis */}
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
                   <label style={{ fontWeight: 700, fontSize: '0.9rem' }}>Clinical Diagnosis</label>
-                  <textarea 
+                  <textarea
                     placeholder="e.g. Mild anxiety disorder with secondary insomnia."
                     rows="3"
                     value={prescriptionForm.diagnosis}
@@ -7795,36 +8458,36 @@ export default function App() {
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', marginTop: '0.5rem' }}>
                     {(prescriptionForm?.medications || []).map((med, index) => (
                       <div key={index} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr 40px', gap: '0.5rem', alignItems: 'center' }}>
-                        <input 
-                          type="text" 
+                        <input
+                          type="text"
                           placeholder="Medicine Name (e.g. Dolo)"
                           value={med.name}
                           onChange={e => handleMedicationChange(index, 'name', e.target.value)}
                           required
                         />
-                        <input 
-                          type="text" 
+                        <input
+                          type="text"
                           placeholder="Composition (Optional)"
                           value={med.composition || ''}
                           onChange={e => handleMedicationChange(index, 'composition', e.target.value)}
                         />
-                        <input 
-                          type="text" 
+                        <input
+                          type="text"
                           placeholder="Dosage (e.g. 1 tab)"
                           value={med.dosage}
                           onChange={e => handleMedicationChange(index, 'dosage', e.target.value)}
                           required
                         />
-                        <input 
-                          type="text" 
+                        <input
+                          type="text"
                           placeholder="Frequency (e.g. Once daily)"
                           value={med.frequency}
                           onChange={e => handleMedicationChange(index, 'frequency', e.target.value)}
                           required
                         />
-                        <button 
-                          type="button" 
-                          className="btn btn-danger" 
+                        <button
+                          type="button"
+                          className="btn btn-danger"
                           onClick={() => removeMedicationRow(index)}
                           style={{ padding: '0.5rem', width: '100%', height: '100%', display: 'flex', justifyContent: 'center', alignItems: 'center' }}
                           disabled={prescriptionForm.medications.length === 1}
@@ -7839,7 +8502,7 @@ export default function App() {
                 {/* General Advice */}
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
                   <label style={{ fontWeight: 700, fontSize: '0.9rem' }}>General Advice & Follow-up Instructions</label>
-                  <textarea 
+                  <textarea
                     placeholder="e.g. Practice breathing exercises daily. Avoid blue screens 1 hour before bedtime. Follow-up in 2 weeks."
                     rows="3"
                     value={prescriptionForm.advice}
@@ -7863,7 +8526,7 @@ export default function App() {
       {showAnalyticsModal && (
         <div className="analytics-modal-overlay">
           <div className="analytics-modal-window">
-            
+
             {/* Modal Header */}
             <div className="analytics-modal-header">
               <div>
@@ -8021,7 +8684,7 @@ export default function App() {
 
                       {/* Two Column Section: Top Medicines & Top Diagnoses */}
                       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(400px, 1fr))', gap: '1.25rem' }}>
-                        
+
                         {/* Top Medicines Ranking */}
                         <div className="analytics-panel">
                           <div className="analytics-panel-header">
@@ -8127,7 +8790,7 @@ export default function App() {
 
                     <div className="med-analytics-search-wrap">
                       <svg className="med-analytics-search-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                        <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                        <circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" />
                       </svg>
                       <input
                         type="text"
@@ -8249,7 +8912,7 @@ export default function App() {
 
                       {/* Histograms: Dosage & Age Distribution */}
                       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: '1.25rem' }}>
-                        
+
                         {/* Dosage Distribution Histogram */}
                         <div className="analytics-panel">
                           <div className="analytics-panel-header">
@@ -8302,7 +8965,7 @@ export default function App() {
 
                       {/* Clinical Diagnostics & Co-Prescription Row */}
                       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: '1.25rem' }}>
-                        
+
                         {/* Diagnoses Correlation for this composition */}
                         <div className="analytics-panel">
                           <div className="analytics-panel-header">
@@ -8484,7 +9147,7 @@ export default function App() {
 
                       {/* Two Column Grid: Daily Breakdown & Monthly Trends */}
                       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(420px, 1fr))', gap: '1.25rem' }}>
-                        
+
                         {/* Daily Patient Footfall Histogram */}
                         <div className="analytics-panel">
                           <div className="analytics-panel-header">
@@ -8649,7 +9312,7 @@ export default function App() {
       {showSymptomManagerModal && (
         <div className="analytics-modal-overlay" style={{ zIndex: 1050 }}>
           <div className="analytics-modal-window" style={{ maxWidth: '850px', maxHeight: '90vh' }}>
-            
+
             {/* Modal Header */}
             <div className="analytics-modal-header" style={{ borderBottom: '1.5px solid #0f766e' }}>
               <div>
@@ -8679,7 +9342,7 @@ export default function App() {
                 >
                   🔄 Reset Defaults
                 </button>
-                
+
                 <button
                   type="button"
                   onClick={() => setShowSymptomManagerModal(false)}
@@ -8701,7 +9364,7 @@ export default function App() {
 
             {/* Modal Body: 2 Column Workspace (Left: Categories / Right: Sub-symptoms) */}
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.6fr', gap: '1.25rem', padding: '1.25rem', overflowY: 'auto' }}>
-              
+
               {/* Left Column: Category Rows */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -8922,7 +9585,7 @@ export default function App() {
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', maxHeight: '360px', overflowY: 'auto' }}>
                       {currentCat.symptoms.length === 0 ? (
                         <div style={{ textAlign: 'center', padding: '2rem 1rem', color: '#94a3b8', fontStyle: 'italic', fontSize: '0.85rem' }}>
-                          No symptoms configured under {currentCat.category}.<br/>Use the input box above to add symptoms.
+                          No symptoms configured under {currentCat.category}.<br />Use the input box above to add symptoms.
                         </div>
                       ) : (
                         currentCat.symptoms.map((sym, idx) => {
@@ -9039,14 +9702,14 @@ export default function App() {
 
           return matchRef || matchPhoneAndName || matchName;
         });
-        const familyMembers = (offlineRxList || []).filter(r => 
+        const familyMembers = (offlineRxList || []).filter(r =>
           r.patientPhone && offlineForm.patientPhone && r.patientPhone === offlineForm.patientPhone &&
           r.patientName && offlineForm.patientName && r.patientName.toLowerCase() !== offlineForm.patientName.toLowerCase()
         );
         const uniqueFamilyNames = Array.from(new Set(familyMembers.map(m => m.patientName)));
 
         return (
-          <div 
+          <div
             className="no-print"
             onClick={(e) => {
               if (e.target === e.currentTarget) setShowPastVisitsModal(false);
@@ -9068,7 +9731,7 @@ export default function App() {
               overflowY: 'auto'
             }}
           >
-            <div 
+            <div
               style={{
                 width: '100%',
                 maxWidth: '920px',
@@ -9150,8 +9813,8 @@ export default function App() {
                     </div>
                   )}
                 </div>
-                <button 
-                  type="button" 
+                <button
+                  type="button"
                   onClick={() => setShowPastVisitsModal(false)}
                   style={{
                     background: '#f1f5f9',
@@ -9183,7 +9846,7 @@ export default function App() {
                   pastVisits.map((prx, idx) => {
                     const pMeds = Array.isArray(prx.medications) ? prx.medications : (typeof prx.medications === 'string' ? JSON.parse(prx.medications || '[]') : []);
                     return (
-                      <div 
+                      <div
                         key={prx.id || idx}
                         style={{
                           backgroundColor: '#ffffff',
@@ -9385,8 +10048,8 @@ export default function App() {
 
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
                       {familyMembers.map((frx) => (
-                        <div 
-                          key={frx.id} 
+                        <div
+                          key={frx.id}
                           style={{
                             backgroundColor: '#ffffff',
                             borderRadius: '12px',
@@ -9465,7 +10128,7 @@ export default function App() {
           KEYBOARD SHORTCUTS REFERENCE MODAL (ZERO-MOUSE FAST MODE)
           ========================================================================= */}
       {showShortcutsModal && (
-        <div 
+        <div
           className="no-print"
           onClick={() => setShowShortcutsModal(false)}
           style={{
@@ -9483,7 +10146,7 @@ export default function App() {
             padding: '1.5rem'
           }}
         >
-          <div 
+          <div
             onClick={e => e.stopPropagation()}
             style={{
               backgroundColor: '#ffffff',
@@ -9511,8 +10174,8 @@ export default function App() {
                   </p>
                 </div>
               </div>
-              <button 
-                type="button" 
+              <button
+                type="button"
                 onClick={() => setShowShortcutsModal(false)}
                 style={{ background: 'none', border: 'none', fontSize: '1.3rem', cursor: 'pointer', color: '#64748b', padding: '0.2rem' }}
               >
@@ -9522,7 +10185,7 @@ export default function App() {
 
             {/* Body Sections */}
             <div style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-              
+
               {/* 1. Rapid Medicine Prescribing */}
               <div style={{ backgroundColor: '#f8fafc', padding: '1rem', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
                 <div style={{ fontWeight: 800, color: '#0f766e', fontSize: '0.9rem', marginBottom: '0.6rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
@@ -9649,8 +10312,8 @@ export default function App() {
             {/* Footer */}
             <div style={{ padding: '0.85rem 1.5rem', backgroundColor: '#f1f5f9', borderTop: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <span style={{ fontSize: '0.75rem', color: '#64748b' }}>Press <strong>F1</strong> or <strong>Esc</strong> to close</span>
-              <button 
-                type="button" 
+              <button
+                type="button"
                 onClick={() => setShowShortcutsModal(false)}
                 className="btn btn-primary"
                 style={{ padding: '0.35rem 1rem', fontSize: '0.82rem' }}
