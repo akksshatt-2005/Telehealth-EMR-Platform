@@ -1688,11 +1688,82 @@ export default function App() {
     return DEFAULT_SYMPTOM_TEMPLATES;
   });
   const [showSymptomDrawer, setShowSymptomDrawer] = useState(false);
-  const [activeSymptomCat, setActiveSymptomCat] = useState('history');
+  const [activeSymptomCat, setActiveSymptomCat] = useState('az');
+  const [symptomLetterFilter, setSymptomLetterFilter] = useState('ALL');
   const [symptomSearchQuery, setSymptomSearchQuery] = useState('');
+  const [newCustomComplaint, setNewCustomComplaint] = useState('');
+  const [customComplaints, setCustomComplaints] = useState(() => {
+    try {
+      const saved = localStorage.getItem('doctor_custom_complaints');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch (e) {}
+    return [];
+  });
+
   const [showDiagnosisDrawer, setShowDiagnosisDrawer] = useState(false);
-  const [activeDiagnosisCat, setActiveDiagnosisCat] = useState('history');
+  const [activeDiagnosisCat, setActiveDiagnosisCat] = useState('az');
+  const [diagnosisLetterFilter, setDiagnosisLetterFilter] = useState('ALL');
   const [diagnosisSearchQuery, setDiagnosisSearchQuery] = useState('');
+  const [newCustomDiagnosis, setNewCustomDiagnosis] = useState('');
+  const [customDiagnoses, setCustomDiagnoses] = useState(() => {
+    try {
+      const saved = localStorage.getItem('doctor_custom_diagnoses');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch (e) {}
+    return [];
+  });
+
+  const addCustomComplaint = (rawText) => {
+    const clean = (rawText || '').trim();
+    if (!clean) return;
+    setCustomComplaints(prev => {
+      if (prev.some(item => item.toLowerCase() === clean.toLowerCase())) return prev;
+      const next = [...prev, clean].sort((a, b) => a.localeCompare(b));
+      try { localStorage.setItem('doctor_custom_complaints', JSON.stringify(next)); } catch (e) {}
+      return next;
+    });
+    if (!isSymptomChecked(clean)) {
+      toggleSymptom(clean);
+    }
+    setNewCustomComplaint('');
+  };
+
+  const removeCustomComplaint = (textToRemove) => {
+    setCustomComplaints(prev => {
+      const next = prev.filter(item => item.toLowerCase() !== textToRemove.toLowerCase());
+      try { localStorage.setItem('doctor_custom_complaints', JSON.stringify(next)); } catch (e) {}
+      return next;
+    });
+  };
+
+  const addCustomDiagnosis = (rawText) => {
+    const clean = (rawText || '').trim();
+    if (!clean) return;
+    setCustomDiagnoses(prev => {
+      if (prev.some(item => item.toLowerCase() === clean.toLowerCase())) return prev;
+      const next = [...prev, clean].sort((a, b) => a.localeCompare(b));
+      try { localStorage.setItem('doctor_custom_diagnoses', JSON.stringify(next)); } catch (e) {}
+      return next;
+    });
+    if (!isDiagnosisChecked(clean)) {
+      toggleDiagnosis(clean);
+    }
+    setNewCustomDiagnosis('');
+  };
+
+  const removeCustomDiagnosis = (textToRemove) => {
+    setCustomDiagnoses(prev => {
+      const next = prev.filter(item => item.toLowerCase() !== textToRemove.toLowerCase());
+      try { localStorage.setItem('doctor_custom_diagnoses', JSON.stringify(next)); } catch (e) {}
+      return next;
+    });
+  };
   const symptomCardRef = useRef(null);
   const diagnosisCardRef = useRef(null);
   const symptomSearchInputRef = useRef(null);
@@ -2972,14 +3043,42 @@ export default function App() {
       const data = await response.json();
 
       if (data.success) {
+        const savedRx = {
+          ...data.prescription,
+          privateNotes: data.prescription.privateNotes !== undefined
+            ? (data.prescription.privateNotes || '')
+            : (data.prescription.private_notes !== undefined
+              ? (data.prescription.private_notes || '')
+              : (offlineForm.privateNotes || '')),
+          private_notes: data.prescription.private_notes !== undefined
+            ? (data.prescription.private_notes || '')
+            : (data.prescription.privateNotes !== undefined
+              ? (data.prescription.privateNotes || '')
+              : (offlineForm.privateNotes || ''))
+        };
+        const savedConsultDay = savedRx.consultDate
+          ? String(savedRx.consultDate).split('T')[0]
+          : (offlineForm.consultDate || getLocalDateStr());
+
         alert(isNewVisit ? 'New follow-up prescription created successfully!' : (currentRxId ? 'Offline prescription updated successfully!' : 'Offline prescription created successfully!'));
-        setSelectedOfflineRxId(data.prescription.id);
-        setOriginalConsultDate(data.prescription.consultDate ? data.prescription.consultDate.split('T')[0] : '');
+        setSelectedOfflineRxId(savedRx.id);
+        setOriginalConsultDate(savedConsultDay);
         setOfflineForm(prev => ({
           ...prev,
-          referenceId: data.prescription.referenceId || '',
-          privateNotes: data.prescription.privateNotes !== undefined ? (data.prescription.privateNotes || '') : (data.prescription.private_notes !== undefined ? (data.prescription.private_notes || '') : (prev.privateNotes || ''))
+          referenceId: savedRx.referenceId || prev.referenceId || '',
+          privateNotes: savedRx.privateNotes
         }));
+
+        // Immediately upsert savedRx into offlineRxList & localStorage so edits (including Private Notes) are never stale
+        setOfflineRxList(prev => {
+          const filtered = (Array.isArray(prev) ? prev : []).filter(r => r.id !== savedRx.id);
+          const updated = deduplicatePrescriptions([savedRx, ...filtered]);
+          try {
+            localStorage.setItem('cached_offline_prescriptions', JSON.stringify(updated));
+          } catch (e) { }
+          return updated;
+        });
+
         fetchOfflinePrescriptions();
         fetchMedicines();
 
@@ -6814,6 +6913,34 @@ export default function App() {
                     const allTemplateItems = (symptomTemplates || []).flatMap(cat =>
                       (cat.symptoms || []).map(sym => ({ text: sym, category: cat.category, icon: cat.icon }))
                     );
+
+                    // Combined deduplicated A-Z list (custom + history + templates)
+                    const azMap = new Map();
+                    customComplaints.forEach(c => {
+                      azMap.set(c.toLowerCase(), { text: c, isCustom: true, count: 0 });
+                    });
+                    historicalComplaints.forEach(h => {
+                      const key = h.text.toLowerCase();
+                      if (!azMap.has(key)) {
+                        azMap.set(key, { text: h.text, isCustom: false, count: h.count });
+                      } else {
+                        azMap.get(key).count = h.count;
+                      }
+                    });
+                    allTemplateItems.forEach(t => {
+                      const key = t.text.toLowerCase();
+                      if (!azMap.has(key)) {
+                        azMap.set(key, { text: t.text, isCustom: false, count: 0 });
+                      }
+                    });
+                    const allAzComplaints = Array.from(azMap.values()).sort((a, b) => a.text.localeCompare(b.text));
+                    const availableLetters = Array.from(new Set(allAzComplaints.map(i => i.text[0]?.toUpperCase()).filter(ch => ch && /[A-Z]/.test(ch)))).sort();
+
+                    const filteredAz = allAzComplaints.filter(item => {
+                      if (q) return item.text.toLowerCase().includes(q);
+                      if (symptomLetterFilter !== 'ALL') return item.text[0]?.toUpperCase() === symptomLetterFilter;
+                      return true;
+                    });
                     const filteredHistory = q
                       ? historicalComplaints.filter(h => h.text.toLowerCase().includes(q))
                       : historicalComplaints;
@@ -6828,8 +6955,8 @@ export default function App() {
                           position: 'absolute',
                           top: '2.25rem',
                           left: 0,
-                          width: '440px',
-                          maxWidth: '90vw',
+                          width: '470px',
+                          maxWidth: '92vw',
                           backgroundColor: '#ffffff',
                           border: '1.5px solid #0f766e',
                           borderRadius: '10px',
@@ -6838,7 +6965,7 @@ export default function App() {
                           padding: '0.7rem',
                           display: 'flex',
                           flexDirection: 'column',
-                          gap: '0.55rem'
+                          gap: '0.5rem'
                         }}
                       >
                         {/* Header + Search */}
@@ -6846,7 +6973,7 @@ export default function App() {
                           <input
                             ref={symptomSearchInputRef}
                             type="text"
-                            placeholder={`Search ${historicalComplaints.length} patient records & templates...`}
+                            placeholder={`Search ${allAzComplaints.length} complaints (A-Z)...`}
                             value={symptomSearchQuery}
                             onChange={e => setSymptomSearchQuery(e.target.value)}
                             style={{
@@ -6876,9 +7003,53 @@ export default function App() {
                           </button>
                         </div>
 
+                        {/* Add Custom Complaint Input */}
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                          <input
+                            type="text"
+                            placeholder="Add your own complaint & save to list..."
+                            value={newCustomComplaint}
+                            onChange={e => setNewCustomComplaint(e.target.value)}
+                            onKeyDown={e => {
+                              if (e.key === 'Enter') {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                addCustomComplaint(newCustomComplaint);
+                              }
+                            }}
+                            style={{
+                              flex: 1,
+                              padding: '0.3rem 0.55rem',
+                              fontSize: '0.74rem',
+                              border: '1px dashed #0f766e',
+                              backgroundColor: '#f0fdfa',
+                              borderRadius: '6px',
+                              outline: 'none'
+                            }}
+                          />
+                          <button
+                            type="button"
+                            onClick={() => addCustomComplaint(newCustomComplaint)}
+                            disabled={!newCustomComplaint.trim()}
+                            style={{
+                              padding: '0.3rem 0.6rem',
+                              fontSize: '0.72rem',
+                              fontWeight: 800,
+                              backgroundColor: newCustomComplaint.trim() ? '#0f766e' : '#cbd5e1',
+                              color: '#ffffff',
+                              border: 'none',
+                              borderRadius: '6px',
+                              cursor: newCustomComplaint.trim() ? 'pointer' : 'not-allowed',
+                              whiteSpace: 'nowrap'
+                            }}
+                          >
+                            + Add & Save
+                          </button>
+                        </div>
+
                         {/* Quick Clinical Bundles */}
                         {!q && (
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', flexWrap: 'wrap', paddingBottom: '0.35rem', borderBottom: '1px solid #f1f5f9' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', flexWrap: 'wrap', paddingBottom: '0.3rem', borderBottom: '1px solid #f1f5f9' }}>
                             <span style={{ fontSize: '0.65rem', fontWeight: 800, color: '#64748b', textTransform: 'uppercase' }}>Bundles:</span>
                             {COMPLAINT_QUICK_BUNDLES.map(b => (
                               <button
@@ -6906,6 +7077,23 @@ export default function App() {
                         {/* Category Tabs */}
                         {!q && (
                           <div style={{ display: 'flex', gap: '0.3rem', overflowX: 'auto', paddingBottom: '0.2rem' }}>
+                            <button
+                              type="button"
+                              onClick={() => setActiveSymptomCat('az')}
+                              style={{
+                                padding: '0.22rem 0.55rem',
+                                fontSize: '0.7rem',
+                                fontWeight: 800,
+                                borderRadius: '14px',
+                                whiteSpace: 'nowrap',
+                                cursor: 'pointer',
+                                border: activeSymptomCat === 'az' ? '1.5px solid #0f766e' : '1px solid #cbd5e1',
+                                backgroundColor: activeSymptomCat === 'az' ? '#0f766e' : '#f8fafc',
+                                color: activeSymptomCat === 'az' ? '#ffffff' : '#334155'
+                              }}
+                            >
+                              🔤 A–Z ({allAzComplaints.length})
+                            </button>
                             <button
                               type="button"
                               onClick={() => setActiveSymptomCat('history')}
@@ -6946,9 +7134,102 @@ export default function App() {
                           </div>
                         )}
 
+                        {/* A-Z Alphabet Filter Bar */}
+                        {!q && activeSymptomCat === 'az' && (
+                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.2rem', padding: '0.25rem 0.35rem', backgroundColor: '#f8fafc', borderRadius: '6px', border: '1px solid #e2e8f0' }}>
+                            <button
+                              type="button"
+                              onClick={() => setSymptomLetterFilter('ALL')}
+                              style={{
+                                padding: '0.1rem 0.4rem',
+                                fontSize: '0.66rem',
+                                fontWeight: 800,
+                                borderRadius: '4px',
+                                border: 'none',
+                                cursor: 'pointer',
+                                backgroundColor: symptomLetterFilter === 'ALL' ? '#0f766e' : 'transparent',
+                                color: symptomLetterFilter === 'ALL' ? '#ffffff' : '#475569'
+                              }}
+                            >
+                              All
+                            </button>
+                            {availableLetters.map(letter => (
+                              <button
+                                key={letter}
+                                type="button"
+                                onClick={() => setSymptomLetterFilter(letter)}
+                                style={{
+                                  padding: '0.1rem 0.34rem',
+                                  fontSize: '0.66rem',
+                                  fontWeight: 800,
+                                  borderRadius: '4px',
+                                  border: 'none',
+                                  cursor: 'pointer',
+                                  backgroundColor: symptomLetterFilter === letter ? '#0f766e' : 'transparent',
+                                  color: symptomLetterFilter === letter ? '#ffffff' : '#334155'
+                                }}
+                              >
+                                {letter}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+
                         {/* Click-to-Add Chips Area */}
-                        <div style={{ maxHeight: '220px', overflowY: 'auto', display: 'flex', flexWrap: 'wrap', gap: '0.35rem', alignContent: 'flex-start', paddingRight: '0.2rem' }}>
-                          {(q || activeSymptomCat === 'history') && filteredHistory.map(item => {
+                        <div style={{ maxHeight: '210px', overflowY: 'auto', display: 'flex', flexWrap: 'wrap', gap: '0.35rem', alignContent: 'flex-start', paddingRight: '0.2rem' }}>
+                          {(q || activeSymptomCat === 'az') && filteredAz.map(item => {
+                            const checked = isSymptomChecked(item.text);
+                            return (
+                              <div key={`az-${item.text}`} style={{ display: 'inline-flex', alignItems: 'center' }}>
+                                <button
+                                  type="button"
+                                  onClick={() => toggleSymptom(item.text)}
+                                  style={{
+                                    fontSize: '0.73rem',
+                                    padding: '0.22rem 0.52rem',
+                                    borderRadius: item.isCustom ? '6px 0 0 6px' : '6px',
+                                    cursor: 'pointer',
+                                    fontWeight: checked ? 800 : 600,
+                                    backgroundColor: checked ? '#0f766e' : (item.isCustom ? '#f0fdfa' : '#f8fafc'),
+                                    color: checked ? '#ffffff' : '#0f172a',
+                                    border: checked ? '1.5px solid #0f766e' : (item.isCustom ? '1px solid #5eead4' : '1px solid #cbd5e1'),
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: '0.3rem'
+                                  }}
+                                >
+                                  <span>{checked ? '✓' : '+'} {item.text}</span>
+                                  {item.count > 0 && (
+                                    <span style={{ fontSize: '0.62rem', opacity: checked ? 0.9 : 0.65, backgroundColor: checked ? 'rgba(255,255,255,0.2)' : '#e2e8f0', padding: '0.02rem 0.3rem', borderRadius: '8px' }}>
+                                      {item.count}×
+                                    </span>
+                                  )}
+                                </button>
+                                {item.isCustom && (
+                                  <button
+                                    type="button"
+                                    onClick={() => removeCustomComplaint(item.text)}
+                                    title="Remove custom complaint"
+                                    style={{
+                                      fontSize: '0.68rem',
+                                      padding: '0.22rem 0.35rem',
+                                      borderRadius: '0 6px 6px 0',
+                                      border: '1px solid #5eead4',
+                                      borderLeft: 'none',
+                                      backgroundColor: '#fff1f2',
+                                      color: '#be123c',
+                                      cursor: 'pointer',
+                                      fontWeight: 800
+                                    }}
+                                  >
+                                    ×
+                                  </button>
+                                )}
+                              </div>
+                            );
+                          })}
+
+                          {!q && activeSymptomCat === 'history' && filteredHistory.map(item => {
                             const checked = isSymptomChecked(item.text);
                             return (
                               <button
@@ -6977,7 +7258,7 @@ export default function App() {
                             );
                           })}
 
-                          {(q || activeSymptomCat !== 'history') && filteredCatItems.map((item, i) => {
+                          {!q && activeSymptomCat !== 'history' && activeSymptomCat !== 'az' && filteredCatItems.map((item, i) => {
                             const checked = isSymptomChecked(item.text);
                             return (
                               <button
@@ -7000,18 +7281,18 @@ export default function App() {
                             );
                           })}
 
-                          {q && filteredHistory.length === 0 && filteredCatItems.length === 0 && (
+                          {q && filteredAz.length === 0 && (
                             <div style={{ fontSize: '0.75rem', color: '#64748b', padding: '0.5rem', width: '100%', textAlign: 'center' }}>
                               No matches for "{symptomSearchQuery}".{' '}
                               <button
                                 type="button"
                                 onClick={() => {
-                                  toggleSymptom(symptomSearchQuery);
+                                  addCustomComplaint(symptomSearchQuery);
                                   setSymptomSearchQuery('');
                                 }}
                                 style={{ color: '#0f766e', fontWeight: 800, background: 'none', border: 'none', cursor: 'pointer', textDecoration: 'underline' }}
                               >
-                                + Add "{symptomSearchQuery.trim()}"
+                                + Add & Save "{symptomSearchQuery.trim()}"
                               </button>
                             </div>
                           )}
@@ -7083,6 +7364,34 @@ export default function App() {
                     const allDiagTemplates = DEFAULT_DIAGNOSIS_TEMPLATES.flatMap(cat =>
                       cat.diagnoses.map(d => ({ text: d, category: cat.category, icon: cat.icon }))
                     );
+
+                    // Combined deduplicated A-Z list (custom + history + templates)
+                    const azDiagMap = new Map();
+                    customDiagnoses.forEach(d => {
+                      azDiagMap.set(d.toLowerCase(), { text: d, isCustom: true, count: 0 });
+                    });
+                    historicalDiagnoses.forEach(h => {
+                      const key = h.text.toLowerCase();
+                      if (!azDiagMap.has(key)) {
+                        azDiagMap.set(key, { text: h.text, isCustom: false, count: h.count });
+                      } else {
+                        azDiagMap.get(key).count = h.count;
+                      }
+                    });
+                    allDiagTemplates.forEach(t => {
+                      const key = t.text.toLowerCase();
+                      if (!azDiagMap.has(key)) {
+                        azDiagMap.set(key, { text: t.text, isCustom: false, count: 0 });
+                      }
+                    });
+                    const allAzDiagnoses = Array.from(azDiagMap.values()).sort((a, b) => a.text.localeCompare(b.text));
+                    const availableDiagLetters = Array.from(new Set(allAzDiagnoses.map(i => i.text[0]?.toUpperCase()).filter(ch => ch && /[A-Z]/.test(ch)))).sort();
+
+                    const filteredAzDiag = allAzDiagnoses.filter(item => {
+                      if (q) return item.text.toLowerCase().includes(q);
+                      if (diagnosisLetterFilter !== 'ALL') return item.text[0]?.toUpperCase() === diagnosisLetterFilter;
+                      return true;
+                    });
                     const filteredHistDiag = q
                       ? historicalDiagnoses.filter(h => h.text.toLowerCase().includes(q))
                       : historicalDiagnoses;
@@ -7097,8 +7406,8 @@ export default function App() {
                           position: 'absolute',
                           top: '2.25rem',
                           right: 0,
-                          width: '440px',
-                          maxWidth: '90vw',
+                          width: '470px',
+                          maxWidth: '92vw',
                           backgroundColor: '#ffffff',
                           border: '1.5px solid #0f766e',
                           borderRadius: '10px',
@@ -7107,7 +7416,7 @@ export default function App() {
                           padding: '0.7rem',
                           display: 'flex',
                           flexDirection: 'column',
-                          gap: '0.55rem'
+                          gap: '0.5rem'
                         }}
                       >
                         {/* Header + Search */}
@@ -7115,7 +7424,7 @@ export default function App() {
                           <input
                             ref={diagnosisSearchInputRef}
                             type="text"
-                            placeholder={`Search ${historicalDiagnoses.length} patient diagnoses & templates...`}
+                            placeholder={`Search ${allAzDiagnoses.length} diagnoses (A-Z)...`}
                             value={diagnosisSearchQuery}
                             onChange={e => setDiagnosisSearchQuery(e.target.value)}
                             style={{
@@ -7145,9 +7454,70 @@ export default function App() {
                           </button>
                         </div>
 
+                        {/* Add Custom Diagnosis Input */}
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                          <input
+                            type="text"
+                            placeholder="Add your own diagnosis & save to list..."
+                            value={newCustomDiagnosis}
+                            onChange={e => setNewCustomDiagnosis(e.target.value)}
+                            onKeyDown={e => {
+                              if (e.key === 'Enter') {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                addCustomDiagnosis(newCustomDiagnosis);
+                              }
+                            }}
+                            style={{
+                              flex: 1,
+                              padding: '0.3rem 0.55rem',
+                              fontSize: '0.74rem',
+                              border: '1px dashed #0f766e',
+                              backgroundColor: '#f0fdfa',
+                              borderRadius: '6px',
+                              outline: 'none'
+                            }}
+                          />
+                          <button
+                            type="button"
+                            onClick={() => addCustomDiagnosis(newCustomDiagnosis)}
+                            disabled={!newCustomDiagnosis.trim()}
+                            style={{
+                              padding: '0.3rem 0.6rem',
+                              fontSize: '0.72rem',
+                              fontWeight: 800,
+                              backgroundColor: newCustomDiagnosis.trim() ? '#0f766e' : '#cbd5e1',
+                              color: '#ffffff',
+                              border: 'none',
+                              borderRadius: '6px',
+                              cursor: newCustomDiagnosis.trim() ? 'pointer' : 'not-allowed',
+                              whiteSpace: 'nowrap'
+                            }}
+                          >
+                            + Add & Save
+                          </button>
+                        </div>
+
                         {/* Category Tabs */}
                         {!q && (
                           <div style={{ display: 'flex', gap: '0.3rem', overflowX: 'auto', paddingBottom: '0.2rem' }}>
+                            <button
+                              type="button"
+                              onClick={() => setActiveDiagnosisCat('az')}
+                              style={{
+                                padding: '0.22rem 0.55rem',
+                                fontSize: '0.7rem',
+                                fontWeight: 800,
+                                borderRadius: '14px',
+                                whiteSpace: 'nowrap',
+                                cursor: 'pointer',
+                                border: activeDiagnosisCat === 'az' ? '1.5px solid #0f766e' : '1px solid #cbd5e1',
+                                backgroundColor: activeDiagnosisCat === 'az' ? '#0f766e' : '#f8fafc',
+                                color: activeDiagnosisCat === 'az' ? '#ffffff' : '#334155'
+                              }}
+                            >
+                              🔤 A–Z ({allAzDiagnoses.length})
+                            </button>
                             <button
                               type="button"
                               onClick={() => setActiveDiagnosisCat('history')}
@@ -7188,9 +7558,102 @@ export default function App() {
                           </div>
                         )}
 
+                        {/* A-Z Alphabet Filter Bar */}
+                        {!q && activeDiagnosisCat === 'az' && (
+                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.2rem', padding: '0.25rem 0.35rem', backgroundColor: '#f8fafc', borderRadius: '6px', border: '1px solid #e2e8f0' }}>
+                            <button
+                              type="button"
+                              onClick={() => setDiagnosisLetterFilter('ALL')}
+                              style={{
+                                padding: '0.1rem 0.4rem',
+                                fontSize: '0.66rem',
+                                fontWeight: 800,
+                                borderRadius: '4px',
+                                border: 'none',
+                                cursor: 'pointer',
+                                backgroundColor: diagnosisLetterFilter === 'ALL' ? '#0f766e' : 'transparent',
+                                color: diagnosisLetterFilter === 'ALL' ? '#ffffff' : '#475569'
+                              }}
+                            >
+                              All
+                            </button>
+                            {availableDiagLetters.map(letter => (
+                              <button
+                                key={letter}
+                                type="button"
+                                onClick={() => setDiagnosisLetterFilter(letter)}
+                                style={{
+                                  padding: '0.1rem 0.34rem',
+                                  fontSize: '0.66rem',
+                                  fontWeight: 800,
+                                  borderRadius: '4px',
+                                  border: 'none',
+                                  cursor: 'pointer',
+                                  backgroundColor: diagnosisLetterFilter === letter ? '#0f766e' : 'transparent',
+                                  color: diagnosisLetterFilter === letter ? '#ffffff' : '#334155'
+                                }}
+                              >
+                                {letter}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+
                         {/* Click-to-Add Chips Area */}
-                        <div style={{ maxHeight: '220px', overflowY: 'auto', display: 'flex', flexWrap: 'wrap', gap: '0.35rem', alignContent: 'flex-start', paddingRight: '0.2rem' }}>
-                          {(q || activeDiagnosisCat === 'history') && filteredHistDiag.map(item => {
+                        <div style={{ maxHeight: '210px', overflowY: 'auto', display: 'flex', flexWrap: 'wrap', gap: '0.35rem', alignContent: 'flex-start', paddingRight: '0.2rem' }}>
+                          {(q || activeDiagnosisCat === 'az') && filteredAzDiag.map(item => {
+                            const checked = isDiagnosisChecked(item.text);
+                            return (
+                              <div key={`az-diag-${item.text}`} style={{ display: 'inline-flex', alignItems: 'center' }}>
+                                <button
+                                  type="button"
+                                  onClick={() => toggleDiagnosis(item.text)}
+                                  style={{
+                                    fontSize: '0.73rem',
+                                    padding: '0.22rem 0.52rem',
+                                    borderRadius: item.isCustom ? '6px 0 0 6px' : '6px',
+                                    cursor: 'pointer',
+                                    fontWeight: checked ? 800 : 600,
+                                    backgroundColor: checked ? '#0f766e' : (item.isCustom ? '#f0fdfa' : '#f8fafc'),
+                                    color: checked ? '#ffffff' : '#0f172a',
+                                    border: checked ? '1.5px solid #0f766e' : (item.isCustom ? '1px solid #5eead4' : '1px solid #cbd5e1'),
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: '0.3rem'
+                                  }}
+                                >
+                                  <span>{checked ? '✓' : '+'} {item.text}</span>
+                                  {item.count > 0 && (
+                                    <span style={{ fontSize: '0.62rem', opacity: checked ? 0.9 : 0.65, backgroundColor: checked ? 'rgba(255,255,255,0.2)' : '#e2e8f0', padding: '0.02rem 0.3rem', borderRadius: '8px' }}>
+                                      {item.count}×
+                                    </span>
+                                  )}
+                                </button>
+                                {item.isCustom && (
+                                  <button
+                                    type="button"
+                                    onClick={() => removeCustomDiagnosis(item.text)}
+                                    title="Remove custom diagnosis"
+                                    style={{
+                                      fontSize: '0.68rem',
+                                      padding: '0.22rem 0.35rem',
+                                      borderRadius: '0 6px 6px 0',
+                                      border: '1px solid #5eead4',
+                                      borderLeft: 'none',
+                                      backgroundColor: '#fff1f2',
+                                      color: '#be123c',
+                                      cursor: 'pointer',
+                                      fontWeight: 800
+                                    }}
+                                  >
+                                    ×
+                                  </button>
+                                )}
+                              </div>
+                            );
+                          })}
+
+                          {!q && activeDiagnosisCat === 'history' && filteredHistDiag.map(item => {
                             const checked = isDiagnosisChecked(item.text);
                             return (
                               <button
@@ -7219,7 +7682,7 @@ export default function App() {
                             );
                           })}
 
-                          {(q || activeDiagnosisCat !== 'history') && filteredCatDiag.map((item, i) => {
+                          {!q && activeDiagnosisCat !== 'history' && activeDiagnosisCat !== 'az' && filteredCatDiag.map((item, i) => {
                             const checked = isDiagnosisChecked(item.text);
                             return (
                               <button
@@ -7242,18 +7705,18 @@ export default function App() {
                             );
                           })}
 
-                          {q && filteredHistDiag.length === 0 && filteredCatDiag.length === 0 && (
+                          {q && filteredAzDiag.length === 0 && (
                             <div style={{ fontSize: '0.75rem', color: '#64748b', padding: '0.5rem', width: '100%', textAlign: 'center' }}>
                               No matches for "{diagnosisSearchQuery}".{' '}
                               <button
                                 type="button"
                                 onClick={() => {
-                                  toggleDiagnosis(diagnosisSearchQuery);
+                                  addCustomDiagnosis(diagnosisSearchQuery);
                                   setDiagnosisSearchQuery('');
                                 }}
                                 style={{ color: '#0f766e', fontWeight: 800, background: 'none', border: 'none', cursor: 'pointer', textDecoration: 'underline' }}
                               >
-                                + Add "{diagnosisSearchQuery.trim()}"
+                                + Add & Save "{diagnosisSearchQuery.trim()}"
                               </button>
                             </div>
                           )}

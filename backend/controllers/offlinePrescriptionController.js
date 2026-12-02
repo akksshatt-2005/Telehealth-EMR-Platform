@@ -306,6 +306,8 @@ export async function createOfflinePrescription(req, res) {
     queuePatientId
   } = req.body;
 
+  const resolvedPrivateNotes = privateNotes !== undefined ? privateNotes : req.body.private_notes;
+
   if (!patientName || !patientAge || !patientGender) {
     return res.status(400).json({
       success: false,
@@ -385,13 +387,14 @@ export async function createOfflinePrescription(req, res) {
       weight: weight || null,
       followUpDate: followUpDate ? new Date(followUpDate) : null,
       consultDate: consultDate ? new Date(consultDate) : null,
-      privateNotes: privateNotes !== undefined ? (privateNotes ? String(privateNotes).trim() : null) : null
+      privateNotes: resolvedPrivateNotes !== undefined ? (resolvedPrivateNotes ? String(resolvedPrivateNotes).trim() : null) : null
     };
 
     let prescription;
-    let targetRxId = id;
+    const isUuid = id && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(id));
+    let targetRxId = isUuid ? id : null;
 
-    // Only update if explicit id was provided; otherwise, each consultation is a distinct prescription
+    // Only update if explicit UUID id was provided; otherwise, create a new distinct prescription
     try {
       if (targetRxId) {
         // Update existing
@@ -446,16 +449,16 @@ export async function createOfflinePrescription(req, res) {
     }
 
     // Guarantee that private_notes is saved to the PostgreSQL database table
-    if (prescription && prescription.id && privateNotes !== undefined) {
-      const finalNote = privateNotes ? String(privateNotes).trim() : null;
+    if (prescription && prescription.id && resolvedPrivateNotes !== undefined) {
+      const finalNote = resolvedPrivateNotes ? String(resolvedPrivateNotes).trim() : null;
       try {
         await prisma.$executeRawUnsafe(`
           UPDATE "offline_prescriptions"
           SET "private_notes" = $1
           WHERE "id" = $2::uuid;
         `, finalNote, prescription.id);
-        prescription.privateNotes = finalNote;
-        prescription.private_notes = finalNote;
+        prescription.privateNotes = finalNote || '';
+        prescription.private_notes = finalNote || '';
       } catch (rawNoteErr) {
         console.warn('Direct SQL update for private_notes notice:', rawNoteErr.message);
       }
