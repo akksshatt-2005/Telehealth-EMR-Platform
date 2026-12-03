@@ -337,14 +337,31 @@ const COMPLAINT_QUICK_BUNDLES = [
 
 const DEFAULT_SYMPTOM_TEMPLATES = [
   {
+    id: 'depression',
+    category: 'Depression',
+    icon: '🌧️',
+    symptoms: [
+      'Persistent low mood / Sadness',
+      'Anhedonia',
+      'ANOREXIA',
+      'Fatigue & lack of energy / Lethargy',
+      'Chronic unrefreshing fatigue',
+      'Negative & overthinking thoughts',
+      'Crying spells / Frequent weeping',
+      'Hopelessness / Helplessness',
+      'Poor concentration & focus',
+      'Early morning awakening'
+    ]
+  },
+  {
     id: 'migraine',
     category: 'Migraine & Headache',
     icon: '🤕',
     symptoms: [
+      'Throbbing / Pulsating headache',
+      'Heaviness in head',
       'Dizziness sometimes',
       'Feels weakness in head',
-      'Heaviness in head',
-      'Throbbing / Pulsating headache',
       'Pain behind the eyes',
       'Nausea / Vomiting tendency',
       'Photophobia (Light sensitivity)',
@@ -356,29 +373,15 @@ const DEFAULT_SYMPTOM_TEMPLATES = [
     category: 'Anxiety & Panic',
     icon: '⚡',
     symptoms: [
-      'Palpitations / Fast heartbeat',
+      'ANXIETY',
       'Excessive worrying & nervousness',
       'Restlessness & inability to relax',
-      'Chest tightness / Heaviness',
-      'Trembling of hands / Shivering',
+      'Palpitations / Fast heartbeat',
       'Panic episodes / Sudden fear',
+      'Chest tightness / Heaviness',
       'Shortness of breath / Choking feeling',
+      'Trembling of hands / Shivering',
       'Excessive sweating / Cold hands'
-    ]
-  },
-  {
-    id: 'depression',
-    category: 'Depression & Mood',
-    icon: '🌧️',
-    symptoms: [
-      'Persistent low mood / Sadness',
-      'Loss of interest in activities (Anhedonia)',
-      'Fatigue & lack of energy / Lethargy',
-      'Hopelessness / Helplessness',
-      'Poor concentration & focus',
-      'Crying spells / Frequent weeping',
-      'Decreased appetite / Weight loss',
-      'Negative & overthinking thoughts'
     ]
   },
   {
@@ -388,34 +391,49 @@ const DEFAULT_SYMPTOM_TEMPLATES = [
     symptoms: [
       'Difficulty falling asleep (Delayed onset)',
       'Frequent night awakenings',
-      'Early morning awakening',
       'Non-refreshing / Disturbed sleep',
+      'BAD DREAMS',
       'Daytime drowsiness / Fatigue',
       'Nightmares / Vivid disturbing dreams'
     ]
   },
   {
+    id: 'somatic_gi',
+    category: 'Somatic, Pain & GI',
+    icon: '🩺',
+    symptoms: [
+      'BODY PAINS',
+      'CONSTIPATION',
+      'ACIDITY',
+      'Burning sensation in palms & soles',
+      'Chronic unrefreshing fatigue',
+      'Neck stiffness / Backache'
+    ]
+  },
+  {
     id: 'psychosis',
-    category: 'Psychosis & Schizophrenia',
+    category: 'Anger & Psychosis',
     icon: '🧠',
     symptoms: [
-      'Auditory hallucinations (Hearing voices)',
-      'Suspiciousness & persecutory ideas',
-      'Irrelevant / Disorganized speech',
+      'ANGER OUTBURST',
+      'AGGRESSION',
+      'abusiveness',
       'Aggressive / Agitated behavior',
+      'Suspiciousness & persecutory ideas',
+      'Auditory hallucinations (Hearing voices)',
+      'Irrelevant / Disorganized speech',
       'Self-muttering / Smiling alone',
-      'Severe social withdrawal',
-      'Poor self-care & personal hygiene'
+      'Severe social withdrawal'
     ]
   },
   {
     id: 'ocd',
-    category: 'OCD & Intrusive Thoughts',
+    category: 'OCD',
     icon: '🔄',
     symptoms: [
+      'Repetitive intrusive thoughts / Doubts',
       'Repeated hand washing / Contamination fear',
       'Repeated checking (Locks, gas, switches)',
-      'Repetitive intrusive thoughts / Doubts',
       'Counting / Symmetry & order rituals',
       'Mental compulsions & distress'
     ]
@@ -1680,7 +1698,12 @@ export default function App() {
       const saved = localStorage.getItem('doctor_symptom_templates');
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          // Ensure any newly added default sections (like Somatic & GI) are merged if missing
+          const existingIds = new Set(parsed.map(c => c.id));
+          const missingDefaults = DEFAULT_SYMPTOM_TEMPLATES.filter(d => !existingIds.has(d.id));
+          return missingDefaults.length > 0 ? [...parsed, ...missingDefaults] : parsed;
+        }
       }
     } catch (e) {
       console.error(e);
@@ -1688,10 +1711,12 @@ export default function App() {
     return DEFAULT_SYMPTOM_TEMPLATES;
   });
   const [showSymptomDrawer, setShowSymptomDrawer] = useState(false);
-  const [activeSymptomCat, setActiveSymptomCat] = useState('az');
+  const [activeSymptomCat, setActiveSymptomCat] = useState('depression');
   const [symptomLetterFilter, setSymptomLetterFilter] = useState('ALL');
   const [symptomSearchQuery, setSymptomSearchQuery] = useState('');
   const [newCustomComplaint, setNewCustomComplaint] = useState('');
+  const [showNewSectionInput, setShowNewSectionInput] = useState(false);
+  const [newSectionName, setNewSectionName] = useState('');
   const [customComplaints, setCustomComplaints] = useState(() => {
     try {
       const saved = localStorage.getItem('doctor_custom_complaints');
@@ -1785,7 +1810,48 @@ export default function App() {
     return Array.from(counts.entries())
       .sort((a, b) => b[1] - a[1])
       .map(([key, count]) => ({ text: displayMap.get(key), count }))
-      .slice(0, 60);
+      .slice(0, 80);
+  }, [offlineRxList]);
+
+  // Analyze past 240+ patient records to map real-world complaints into each clinical section
+  const analyzedSectionSymptoms = useMemo(() => {
+    const sectionBuckets = new Map();
+    const sectionMatchers = [
+      { id: 'depression', regex: /\b(depress|mdd|rdd|dysthymi|sad|low mood)\b/i },
+      { id: 'migraine', regex: /\b(migraine|headache|tth|tension|vertigo|cephalalgia)\b/i },
+      { id: 'anxiety', regex: /\b(anxiety|panic|gad|agoraphobia|phobia|stress|palpitation)\b/i },
+      { id: 'insomnia', regex: /\b(insomnia|sleep|parasomnia|nightmare)\b/i },
+      { id: 'somatic_gi', regex: /\b(somato|body pain|myalgia|gastr|acidity|constipat|spondyl|strain|ibs)\b/i },
+      { id: 'psychosis', regex: /\b(psychos|schizo|delusion|anger|aggress|hallucin|catatonia)\b/i },
+      { id: 'ocd', regex: /\b(ocd|obsess|compuls)\b/i },
+      { id: 'bipolar', regex: /\b(bipolar|bpad|mania|hypomania)\b/i }
+    ];
+
+    (offlineRxList || []).forEach(rx => {
+      if (!rx?.chiefComplaints || typeof rx.chiefComplaints !== 'string') return;
+      const diag = `${rx.diagnosis || ''} ${rx.chiefComplaints || ''}`.toLowerCase();
+      const matchedIds = sectionMatchers.filter(m => m.regex.test(diag)).map(m => m.id);
+      if (matchedIds.length === 0) return;
+
+      const parts = rx.chiefComplaints.split(/[,;\n]+/).map(s => s.trim()).filter(s => s.length >= 2);
+      matchedIds.forEach(secId => {
+        if (!sectionBuckets.has(secId)) sectionBuckets.set(secId, new Map());
+        const counts = sectionBuckets.get(secId);
+        parts.forEach(p => {
+          const k = p.toLowerCase();
+          const prev = counts.get(k);
+          counts.set(k, { text: prev ? prev.text : p, count: (prev ? prev.count : 0) + 1 });
+        });
+      });
+    });
+
+    const result = {};
+    sectionBuckets.forEach((countsMap, secId) => {
+      result[secId] = Array.from(countsMap.values())
+        .sort((a, b) => b.count - a.count)
+        .slice(0, 18);
+    });
+    return result;
   }, [offlineRxList]);
 
   const historicalDiagnoses = useMemo(() => {
@@ -6945,9 +7011,20 @@ export default function App() {
                       ? historicalComplaints.filter(h => h.text.toLowerCase().includes(q))
                       : historicalComplaints;
                     const activeCatObj = (symptomTemplates || []).find(c => c.id === activeSymptomCat) || symptomTemplates[0];
-                    const filteredCatItems = q
-                      ? allTemplateItems.filter(item => item.text.toLowerCase().includes(q) || item.category.toLowerCase().includes(q))
-                      : (activeCatObj?.symptoms || []).map(s => ({ text: s, category: activeCatObj.category, icon: activeCatObj.icon }));
+                    // Merge section template symptoms with analyzed symptoms from 240+ patient records
+                    const sectionMap = new Map();
+                    (activeCatObj?.symptoms || []).forEach(s => {
+                      sectionMap.set(s.toLowerCase(), { text: s, count: 0, isTemplate: true });
+                    });
+                    (analyzedSectionSymptoms[activeCatObj?.id] || []).forEach(item => {
+                      const key = item.text.toLowerCase();
+                      if (sectionMap.has(key)) {
+                        sectionMap.get(key).count = item.count;
+                      } else {
+                        sectionMap.set(key, { text: item.text, count: item.count, isTemplate: false });
+                      }
+                    });
+                    const activeSectionItems = Array.from(sectionMap.values());
 
                     return (
                       <div
@@ -6955,7 +7032,7 @@ export default function App() {
                           position: 'absolute',
                           top: '2.25rem',
                           left: 0,
-                          width: '470px',
+                          width: '490px',
                           maxWidth: '92vw',
                           backgroundColor: '#ffffff',
                           border: '1.5px solid #0f766e',
@@ -6973,7 +7050,7 @@ export default function App() {
                           <input
                             ref={symptomSearchInputRef}
                             type="text"
-                            placeholder={`Search ${allAzComplaints.length} complaints (A-Z)...`}
+                            placeholder={`Search ${allAzComplaints.length} symptoms across all sections...`}
                             value={symptomSearchQuery}
                             onChange={e => setSymptomSearchQuery(e.target.value)}
                             style={{
@@ -7003,18 +7080,149 @@ export default function App() {
                           </button>
                         </div>
 
-                        {/* Add Custom Complaint Input */}
+                        {/* Section Tabs + "+ New Section" */}
+                        {!q && (
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                            <div style={{ display: 'flex', gap: '0.3rem', flexWrap: 'wrap', alignItems: 'center' }}>
+                              {(symptomTemplates || []).map(cat => {
+                                const isActive = activeSymptomCat === cat.id;
+                                return (
+                                  <button
+                                    key={cat.id}
+                                    type="button"
+                                    onClick={() => setActiveSymptomCat(cat.id)}
+                                    style={{
+                                      padding: '0.22rem 0.55rem',
+                                      fontSize: '0.7rem',
+                                      fontWeight: isActive ? 800 : 700,
+                                      borderRadius: '14px',
+                                      whiteSpace: 'nowrap',
+                                      cursor: 'pointer',
+                                      border: isActive ? '1.5px solid #0f766e' : '1px solid #cbd5e1',
+                                      backgroundColor: isActive ? '#0f766e' : '#f8fafc',
+                                      color: isActive ? '#ffffff' : '#334155'
+                                    }}
+                                  >
+                                    {cat.icon} {cat.category}
+                                  </button>
+                                );
+                              })}
+                              <button
+                                type="button"
+                                onClick={() => setActiveSymptomCat('az')}
+                                style={{
+                                  padding: '0.22rem 0.55rem',
+                                  fontSize: '0.7rem',
+                                  fontWeight: 800,
+                                  borderRadius: '14px',
+                                  whiteSpace: 'nowrap',
+                                  cursor: 'pointer',
+                                  border: activeSymptomCat === 'az' ? '1.5px solid #0f766e' : '1px solid #cbd5e1',
+                                  backgroundColor: activeSymptomCat === 'az' ? '#0f766e' : '#f8fafc',
+                                  color: activeSymptomCat === 'az' ? '#ffffff' : '#334155'
+                                }}
+                              >
+                                🔤 A–Z ({allAzComplaints.length})
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setActiveSymptomCat('history')}
+                                style={{
+                                  padding: '0.22rem 0.55rem',
+                                  fontSize: '0.7rem',
+                                  fontWeight: 800,
+                                  borderRadius: '14px',
+                                  whiteSpace: 'nowrap',
+                                  cursor: 'pointer',
+                                  border: activeSymptomCat === 'history' ? '1.5px solid #0f766e' : '1px solid #cbd5e1',
+                                  backgroundColor: activeSymptomCat === 'history' ? '#0f766e' : '#f8fafc',
+                                  color: activeSymptomCat === 'history' ? '#ffffff' : '#334155'
+                                }}
+                              >
+                                ⭐ Top Used ({historicalComplaints.length})
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setShowNewSectionInput(prev => !prev)}
+                                style={{
+                                  padding: '0.22rem 0.55rem',
+                                  fontSize: '0.7rem',
+                                  fontWeight: 800,
+                                  borderRadius: '14px',
+                                  whiteSpace: 'nowrap',
+                                  cursor: 'pointer',
+                                  border: '1px dashed #0f766e',
+                                  backgroundColor: '#f0fdfa',
+                                  color: '#0f766e'
+                                }}
+                              >
+                                + New Section
+                              </button>
+                            </div>
+
+                            {/* Inline Create New Section Bar */}
+                            {showNewSectionInput && (
+                              <div style={{ display: 'flex', gap: '0.35rem', alignItems: 'center', padding: '0.35rem', backgroundColor: '#f0fdfa', borderRadius: '6px', border: '1px solid #99f6e4' }}>
+                                <input
+                                  type="text"
+                                  placeholder="Section name (e.g. Epilepsy, De-addiction, Vertigo)..."
+                                  value={newSectionName}
+                                  onChange={e => setNewSectionName(e.target.value)}
+                                  onKeyDown={e => {
+                                    if (e.key === 'Enter') {
+                                      e.preventDefault();
+                                      e.stopPropagation();
+                                      if (newSectionName.trim()) {
+                                        addCategoryRow(newSectionName.trim(), '📋');
+                                        setNewSectionName('');
+                                        setShowNewSectionInput(false);
+                                      }
+                                    }
+                                  }}
+                                  style={{ flex: 1, padding: '0.28rem 0.5rem', fontSize: '0.74rem', border: '1px solid #cbd5e1', borderRadius: '5px', outline: 'none' }}
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    if (newSectionName.trim()) {
+                                      addCategoryRow(newSectionName.trim(), '📋');
+                                      setNewSectionName('');
+                                      setShowNewSectionInput(false);
+                                    }
+                                  }}
+                                  style={{ padding: '0.28rem 0.55rem', fontSize: '0.72rem', fontWeight: 800, backgroundColor: '#0f766e', color: '#ffffff', border: 'none', borderRadius: '5px', cursor: 'pointer' }}
+                                >
+                                  Create
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        )}
+
+                        {/* Add Symptom Directly Under Active Section (or Global Custom) */}
                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
                           <input
                             type="text"
-                            placeholder="Add your own complaint & save to list..."
+                            placeholder={
+                              activeSymptomCat !== 'az' && activeSymptomCat !== 'history' && activeCatObj
+                                ? `Add symptom under "${activeCatObj.category}"...`
+                                : 'Add your own symptom & save to list...'
+                            }
                             value={newCustomComplaint}
                             onChange={e => setNewCustomComplaint(e.target.value)}
                             onKeyDown={e => {
                               if (e.key === 'Enter') {
                                 e.preventDefault();
                                 e.stopPropagation();
-                                addCustomComplaint(newCustomComplaint);
+                                const clean = newCustomComplaint.trim();
+                                if (!clean) return;
+                                if (activeSymptomCat !== 'az' && activeSymptomCat !== 'history' && activeCatObj) {
+                                  addSymptomSubRow(activeCatObj.id, clean);
+                                  if (!isSymptomChecked(clean)) toggleSymptom(clean);
+                                  setNewCustomComplaint('');
+                                } else {
+                                  addCustomComplaint(clean);
+                                }
                               }
                             }}
                             style={{
@@ -7029,7 +7237,17 @@ export default function App() {
                           />
                           <button
                             type="button"
-                            onClick={() => addCustomComplaint(newCustomComplaint)}
+                            onClick={() => {
+                              const clean = newCustomComplaint.trim();
+                              if (!clean) return;
+                              if (activeSymptomCat !== 'az' && activeSymptomCat !== 'history' && activeCatObj) {
+                                addSymptomSubRow(activeCatObj.id, clean);
+                                if (!isSymptomChecked(clean)) toggleSymptom(clean);
+                                setNewCustomComplaint('');
+                              } else {
+                                addCustomComplaint(clean);
+                              }
+                            }}
                             disabled={!newCustomComplaint.trim()}
                             style={{
                               padding: '0.3rem 0.6rem',
@@ -7043,96 +7261,19 @@ export default function App() {
                               whiteSpace: 'nowrap'
                             }}
                           >
-                            + Add & Save
+                            + Add & Check
                           </button>
+                          {!q && activeSymptomCat !== 'az' && activeSymptomCat !== 'history' && activeCatObj && (symptomTemplates || []).length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() => deleteCategoryRow(activeCatObj.id)}
+                              title={`Delete "${activeCatObj.category}" section`}
+                              style={{ padding: '0.28rem 0.45rem', fontSize: '0.72rem', backgroundColor: '#fff1f2', color: '#be123c', border: '1px solid #fecdd3', borderRadius: '6px', cursor: 'pointer', fontWeight: 700 }}
+                            >
+                              🗑️
+                            </button>
+                          )}
                         </div>
-
-                        {/* Quick Clinical Bundles */}
-                        {!q && (
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', flexWrap: 'wrap', paddingBottom: '0.3rem', borderBottom: '1px solid #f1f5f9' }}>
-                            <span style={{ fontSize: '0.65rem', fontWeight: 800, color: '#64748b', textTransform: 'uppercase' }}>Bundles:</span>
-                            {COMPLAINT_QUICK_BUNDLES.map(b => (
-                              <button
-                                key={b.label}
-                                type="button"
-                                onClick={() => applyComplaintBundle(b.items)}
-                                style={{
-                                  fontSize: '0.68rem',
-                                  fontWeight: 700,
-                                  padding: '0.15rem 0.45rem',
-                                  borderRadius: '12px',
-                                  backgroundColor: '#eff6ff',
-                                  color: '#1d4ed8',
-                                  border: '1px solid #bfdbfe',
-                                  cursor: 'pointer'
-                                }}
-                                title={b.items.join(', ')}
-                              >
-                                ⚡ {b.label}
-                              </button>
-                            ))}
-                          </div>
-                        )}
-
-                        {/* Category Tabs */}
-                        {!q && (
-                          <div style={{ display: 'flex', gap: '0.3rem', overflowX: 'auto', paddingBottom: '0.2rem' }}>
-                            <button
-                              type="button"
-                              onClick={() => setActiveSymptomCat('az')}
-                              style={{
-                                padding: '0.22rem 0.55rem',
-                                fontSize: '0.7rem',
-                                fontWeight: 800,
-                                borderRadius: '14px',
-                                whiteSpace: 'nowrap',
-                                cursor: 'pointer',
-                                border: activeSymptomCat === 'az' ? '1.5px solid #0f766e' : '1px solid #cbd5e1',
-                                backgroundColor: activeSymptomCat === 'az' ? '#0f766e' : '#f8fafc',
-                                color: activeSymptomCat === 'az' ? '#ffffff' : '#334155'
-                              }}
-                            >
-                              🔤 A–Z ({allAzComplaints.length})
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setActiveSymptomCat('history')}
-                              style={{
-                                padding: '0.22rem 0.55rem',
-                                fontSize: '0.7rem',
-                                fontWeight: 800,
-                                borderRadius: '14px',
-                                whiteSpace: 'nowrap',
-                                cursor: 'pointer',
-                                border: activeSymptomCat === 'history' ? '1.5px solid #0f766e' : '1px solid #cbd5e1',
-                                backgroundColor: activeSymptomCat === 'history' ? '#0f766e' : '#f8fafc',
-                                color: activeSymptomCat === 'history' ? '#ffffff' : '#334155'
-                              }}
-                            >
-                              ⭐ Top Used ({historicalComplaints.length})
-                            </button>
-                            {(symptomTemplates || []).map(cat => (
-                              <button
-                                key={cat.id}
-                                type="button"
-                                onClick={() => setActiveSymptomCat(cat.id)}
-                                style={{
-                                  padding: '0.22rem 0.55rem',
-                                  fontSize: '0.7rem',
-                                  fontWeight: 700,
-                                  borderRadius: '14px',
-                                  whiteSpace: 'nowrap',
-                                  cursor: 'pointer',
-                                  border: activeSymptomCat === cat.id ? '1.5px solid #0f766e' : '1px solid #cbd5e1',
-                                  backgroundColor: activeSymptomCat === cat.id ? '#0f766e' : '#f8fafc',
-                                  color: activeSymptomCat === cat.id ? '#ffffff' : '#334155'
-                                }}
-                              >
-                                {cat.icon} {cat.category}
-                              </button>
-                            ))}
-                          </div>
-                        )}
 
                         {/* A-Z Alphabet Filter Bar */}
                         {!q && activeSymptomCat === 'az' && (
@@ -7175,8 +7316,61 @@ export default function App() {
                           </div>
                         )}
 
-                        {/* Click-to-Add Chips Area */}
-                        <div style={{ maxHeight: '210px', overflowY: 'auto', display: 'flex', flexWrap: 'wrap', gap: '0.35rem', alignContent: 'flex-start', paddingRight: '0.2rem' }}>
+                        {/* Checkable Symptoms Area */}
+                        <div style={{ maxHeight: '220px', overflowY: 'auto', display: 'flex', flexWrap: 'wrap', gap: '0.35rem', alignContent: 'flex-start', paddingRight: '0.2rem' }}>
+                          {!q && activeSymptomCat !== 'az' && activeSymptomCat !== 'history' && activeSectionItems.map((item, i) => {
+                            const checked = isSymptomChecked(item.text);
+                            return (
+                              <div key={`sec-${activeCatObj?.id}-${item.text}-${i}`} style={{ display: 'inline-flex', alignItems: 'center' }}>
+                                <button
+                                  type="button"
+                                  onClick={() => toggleSymptom(item.text)}
+                                  style={{
+                                    fontSize: '0.73rem',
+                                    padding: '0.24rem 0.55rem',
+                                    borderRadius: item.isTemplate ? '6px 0 0 6px' : '6px',
+                                    cursor: 'pointer',
+                                    fontWeight: checked ? 800 : 600,
+                                    backgroundColor: checked ? '#0f766e' : '#f8fafc',
+                                    color: checked ? '#ffffff' : '#0f172a',
+                                    border: checked ? '1.5px solid #0f766e' : '1px solid #cbd5e1',
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: '0.35rem'
+                                  }}
+                                >
+                                  <span style={{ fontSize: '0.82rem', lineHeight: 1 }}>{checked ? '☑' : '☐'}</span>
+                                  <span>{item.text}</span>
+                                  {item.count > 0 && (
+                                    <span style={{ fontSize: '0.62rem', opacity: checked ? 0.9 : 0.65, backgroundColor: checked ? 'rgba(255,255,255,0.2)' : '#e2e8f0', padding: '0.02rem 0.3rem', borderRadius: '8px' }}>
+                                      {item.count}×
+                                    </span>
+                                  )}
+                                </button>
+                                {item.isTemplate && (
+                                  <button
+                                    type="button"
+                                    onClick={() => deleteSymptomSubRow(activeCatObj.id, item.text)}
+                                    title={`Remove "${item.text}" from ${activeCatObj.category}`}
+                                    style={{
+                                      fontSize: '0.68rem',
+                                      padding: '0.24rem 0.34rem',
+                                      borderRadius: '0 6px 6px 0',
+                                      border: '1px solid #cbd5e1',
+                                      borderLeft: 'none',
+                                      backgroundColor: '#fff1f2',
+                                      color: '#be123c',
+                                      cursor: 'pointer',
+                                      fontWeight: 800
+                                    }}
+                                  >
+                                    ×
+                                  </button>
+                                )}
+                              </div>
+                            );
+                          })}
+
                           {(q || activeSymptomCat === 'az') && filteredAz.map(item => {
                             const checked = isSymptomChecked(item.text);
                             return (
@@ -7198,7 +7392,8 @@ export default function App() {
                                     gap: '0.3rem'
                                   }}
                                 >
-                                  <span>{checked ? '✓' : '+'} {item.text}</span>
+                                  <span style={{ fontSize: '0.82rem', lineHeight: 1 }}>{checked ? '☑' : '☐'}</span>
+                                  <span>{item.text}</span>
                                   {item.count > 0 && (
                                     <span style={{ fontSize: '0.62rem', opacity: checked ? 0.9 : 0.65, backgroundColor: checked ? 'rgba(255,255,255,0.2)' : '#e2e8f0', padding: '0.02rem 0.3rem', borderRadius: '8px' }}>
                                       {item.count}×
@@ -7250,33 +7445,11 @@ export default function App() {
                                   gap: '0.3rem'
                                 }}
                               >
-                                <span>{checked ? '✓' : '+'} {item.text}</span>
+                                <span style={{ fontSize: '0.82rem', lineHeight: 1 }}>{checked ? '☑' : '☐'}</span>
+                                <span>{item.text}</span>
                                 <span style={{ fontSize: '0.62rem', opacity: checked ? 0.9 : 0.65, backgroundColor: checked ? 'rgba(255,255,255,0.2)' : '#e2e8f0', padding: '0.02rem 0.3rem', borderRadius: '8px' }}>
                                   {item.count}×
                                 </span>
-                              </button>
-                            );
-                          })}
-
-                          {!q && activeSymptomCat !== 'history' && activeSymptomCat !== 'az' && filteredCatItems.map((item, i) => {
-                            const checked = isSymptomChecked(item.text);
-                            return (
-                              <button
-                                key={`tpl-${item.text}-${i}`}
-                                type="button"
-                                onClick={() => toggleSymptom(item.text)}
-                                style={{
-                                  fontSize: '0.73rem',
-                                  padding: '0.22rem 0.52rem',
-                                  borderRadius: '6px',
-                                  cursor: 'pointer',
-                                  fontWeight: checked ? 800 : 600,
-                                  backgroundColor: checked ? '#0f766e' : '#ffffff',
-                                  color: checked ? '#ffffff' : '#1e293b',
-                                  border: checked ? '1.5px solid #0f766e' : '1px solid #cbd5e1'
-                                }}
-                              >
-                                {checked ? '✓' : '+'} {item.text}
                               </button>
                             );
                           })}
