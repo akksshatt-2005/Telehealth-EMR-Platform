@@ -336,133 +336,14 @@ const COMPLAINT_QUICK_BUNDLES = [
 ];
 
 const DEFAULT_SYMPTOM_TEMPLATES = [
-  {
-    id: 'depression',
-    category: 'Depression',
-    icon: '🌧️',
-    symptoms: [
-      'Persistent low mood / Sadness',
-      'Anhedonia',
-      'ANOREXIA',
-      'Fatigue & lack of energy / Lethargy',
-      'Chronic unrefreshing fatigue',
-      'Negative & overthinking thoughts',
-      'Crying spells / Frequent weeping',
-      'Hopelessness / Helplessness',
-      'Poor concentration & focus',
-      'Early morning awakening'
-    ]
-  },
-  {
-    id: 'migraine',
-    category: 'Migraine & Headache',
-    icon: '🤕',
-    symptoms: [
-      'Throbbing / Pulsating headache',
-      'Heaviness in head',
-      'Dizziness sometimes',
-      'Feels weakness in head',
-      'Pain behind the eyes',
-      'Nausea / Vomiting tendency',
-      'Photophobia (Light sensitivity)',
-      'Phonophobia (Sound sensitivity)'
-    ]
-  },
-  {
-    id: 'anxiety',
-    category: 'Anxiety & Panic',
-    icon: '⚡',
-    symptoms: [
-      'ANXIETY',
-      'Excessive worrying & nervousness',
-      'Restlessness & inability to relax',
-      'Palpitations / Fast heartbeat',
-      'Panic episodes / Sudden fear',
-      'Chest tightness / Heaviness',
-      'Shortness of breath / Choking feeling',
-      'Trembling of hands / Shivering',
-      'Excessive sweating / Cold hands'
-    ]
-  },
-  {
-    id: 'insomnia',
-    category: 'Insomnia & Sleep',
-    icon: '🌙',
-    symptoms: [
-      'Difficulty falling asleep (Delayed onset)',
-      'Frequent night awakenings',
-      'Non-refreshing / Disturbed sleep',
-      'BAD DREAMS',
-      'Daytime drowsiness / Fatigue',
-      'Nightmares / Vivid disturbing dreams'
-    ]
-  },
-  {
-    id: 'somatic_gi',
-    category: 'Somatic, Pain & GI',
-    icon: '🩺',
-    symptoms: [
-      'BODY PAINS',
-      'CONSTIPATION',
-      'ACIDITY',
-      'Burning sensation in palms & soles',
-      'Chronic unrefreshing fatigue',
-      'Neck stiffness / Backache'
-    ]
-  },
-  {
-    id: 'psychosis',
-    category: 'Anger & Psychosis',
-    icon: '🧠',
-    symptoms: [
-      'ANGER OUTBURST',
-      'AGGRESSION',
-      'abusiveness',
-      'Aggressive / Agitated behavior',
-      'Suspiciousness & persecutory ideas',
-      'Auditory hallucinations (Hearing voices)',
-      'Irrelevant / Disorganized speech',
-      'Self-muttering / Smiling alone',
-      'Severe social withdrawal'
-    ]
-  },
-  {
-    id: 'ocd',
-    category: 'OCD',
-    icon: '🔄',
-    symptoms: [
-      'Repetitive intrusive thoughts / Doubts',
-      'Repeated hand washing / Contamination fear',
-      'Repeated checking (Locks, gas, switches)',
-      'Counting / Symmetry & order rituals',
-      'Mental compulsions & distress'
-    ]
-  },
-  {
-    id: 'bipolar',
-    category: 'Bipolar & Mania',
-    icon: '🔥',
-    symptoms: [
-      'Decreased need for sleep (without fatigue)',
-      'Elevated / Expansive mood',
-      'Racing thoughts & rapid speech',
-      'Grandiosity / Over-confidence',
-      'Excessive spending / Risky behavior',
-      'High irritability / Anger outbursts'
-    ]
-  },
-  {
-    id: 'somatic',
-    category: 'Somatic & Body Aches',
-    icon: '⚡',
-    symptoms: [
-      'Generalized body pain / Fibromyalgia',
-      'Burning sensation in palms & soles',
-      'Gastric discomfort / Abdominal bloating',
-      'Tingling & numbness in limbs',
-      'Chronic unrefreshing fatigue'
-    ]
-  }
+  { id: 'depression', category: 'Depression', icon: '🌧️', symptoms: [] },
+  { id: 'migraine', category: 'Migraine & Headache', icon: '🤕', symptoms: [] },
+  { id: 'anxiety', category: 'Anxiety & Panic', icon: '⚡', symptoms: [] },
+  { id: 'insomnia', category: 'Insomnia & Sleep', icon: '🌙', symptoms: [] },
+  { id: 'somatic_gi', category: 'Somatic, Pain & GI', icon: '🩺', symptoms: [] },
+  { id: 'psychosis', category: 'Anger & Psychosis', icon: '🧠', symptoms: [] },
+  { id: 'ocd', category: 'OCD', icon: '🔄', symptoms: [] },
+  { id: 'bipolar', category: 'Bipolar & Mania', icon: '🔥', symptoms: [] }
 ];
 
 export const SMART_TIMING_RULES = [
@@ -1695,15 +1576,10 @@ export default function App() {
   // Symptom Checklist & Master Templates State
   const [symptomTemplates, setSymptomTemplates] = useState(() => {
     try {
-      const saved = localStorage.getItem('doctor_symptom_templates');
+      const saved = localStorage.getItem('doctor_symptom_sections_v3');
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          // Ensure any newly added default sections (like Somatic & GI) are merged if missing
-          const existingIds = new Set(parsed.map(c => c.id));
-          const missingDefaults = DEFAULT_SYMPTOM_TEMPLATES.filter(d => !existingIds.has(d.id));
-          return missingDefaults.length > 0 ? [...parsed, ...missingDefaults] : parsed;
-        }
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
       }
     } catch (e) {
       console.error(e);
@@ -1919,7 +1795,7 @@ export default function App() {
   const saveSymptomTemplates = (newTemplates) => {
     setSymptomTemplates(newTemplates);
     try {
-      localStorage.setItem('doctor_symptom_templates', JSON.stringify(newTemplates));
+      localStorage.setItem('doctor_symptom_sections_v3', JSON.stringify(newTemplates));
     } catch (e) {
       console.error(e);
     }
@@ -7109,40 +6985,6 @@ export default function App() {
                               })}
                               <button
                                 type="button"
-                                onClick={() => setActiveSymptomCat('az')}
-                                style={{
-                                  padding: '0.22rem 0.55rem',
-                                  fontSize: '0.7rem',
-                                  fontWeight: 800,
-                                  borderRadius: '14px',
-                                  whiteSpace: 'nowrap',
-                                  cursor: 'pointer',
-                                  border: activeSymptomCat === 'az' ? '1.5px solid #0f766e' : '1px solid #cbd5e1',
-                                  backgroundColor: activeSymptomCat === 'az' ? '#0f766e' : '#f8fafc',
-                                  color: activeSymptomCat === 'az' ? '#ffffff' : '#334155'
-                                }}
-                              >
-                                🔤 A–Z ({allAzComplaints.length})
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setActiveSymptomCat('history')}
-                                style={{
-                                  padding: '0.22rem 0.55rem',
-                                  fontSize: '0.7rem',
-                                  fontWeight: 800,
-                                  borderRadius: '14px',
-                                  whiteSpace: 'nowrap',
-                                  cursor: 'pointer',
-                                  border: activeSymptomCat === 'history' ? '1.5px solid #0f766e' : '1px solid #cbd5e1',
-                                  backgroundColor: activeSymptomCat === 'history' ? '#0f766e' : '#f8fafc',
-                                  color: activeSymptomCat === 'history' ? '#ffffff' : '#334155'
-                                }}
-                              >
-                                ⭐ Top Used ({historicalComplaints.length})
-                              </button>
-                              <button
-                                type="button"
                                 onClick={() => setShowNewSectionInput(prev => !prev)}
                                 style={{
                                   padding: '0.22rem 0.55rem',
@@ -7275,74 +7117,43 @@ export default function App() {
                           )}
                         </div>
 
-                        {/* A-Z Alphabet Filter Bar */}
-                        {!q && activeSymptomCat === 'az' && (
-                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.2rem', padding: '0.25rem 0.35rem', backgroundColor: '#f8fafc', borderRadius: '6px', border: '1px solid #e2e8f0' }}>
-                            <button
-                              type="button"
-                              onClick={() => setSymptomLetterFilter('ALL')}
-                              style={{
-                                padding: '0.1rem 0.4rem',
-                                fontSize: '0.66rem',
-                                fontWeight: 800,
-                                borderRadius: '4px',
-                                border: 'none',
-                                cursor: 'pointer',
-                                backgroundColor: symptomLetterFilter === 'ALL' ? '#0f766e' : 'transparent',
-                                color: symptomLetterFilter === 'ALL' ? '#ffffff' : '#475569'
-                              }}
-                            >
-                              All
-                            </button>
-                            {availableLetters.map(letter => (
-                              <button
-                                key={letter}
-                                type="button"
-                                onClick={() => setSymptomLetterFilter(letter)}
-                                style={{
-                                  padding: '0.1rem 0.34rem',
-                                  fontSize: '0.66rem',
-                                  fontWeight: 800,
-                                  borderRadius: '4px',
-                                  border: 'none',
-                                  cursor: 'pointer',
-                                  backgroundColor: symptomLetterFilter === letter ? '#0f766e' : 'transparent',
-                                  color: symptomLetterFilter === letter ? '#ffffff' : '#334155'
-                                }}
-                              >
-                                {letter}
-                              </button>
-                            ))}
-                          </div>
-                        )}
-
-                        {/* Checkable Symptoms Area */}
-                        <div style={{ maxHeight: '220px', overflowY: 'auto', display: 'flex', flexWrap: 'wrap', gap: '0.35rem', alignContent: 'flex-start', paddingRight: '0.2rem' }}>
+                        {/* Checkable Symptoms Area (One Below Other Vertical List) */}
+                        <div style={{ maxHeight: '230px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '0.28rem', paddingRight: '0.2rem' }}>
+                          {!q && activeSymptomCat !== 'az' && activeSymptomCat !== 'history' && activeSectionItems.length === 0 && (
+                            <div style={{ fontSize: '0.75rem', color: '#64748b', padding: '0.75rem', textAlign: 'center', backgroundColor: '#f8fafc', borderRadius: '6px', border: '1px dashed #cbd5e1' }}>
+                              No symptoms in "{activeCatObj?.category}" yet. Add one above!
+                            </div>
+                          )}
                           {!q && activeSymptomCat !== 'az' && activeSymptomCat !== 'history' && activeSectionItems.map((item, i) => {
                             const checked = isSymptomChecked(item.text);
                             return (
-                              <div key={`sec-${activeCatObj?.id}-${item.text}-${i}`} style={{ display: 'inline-flex', alignItems: 'center' }}>
+                              <div key={`sec-${activeCatObj?.id}-${item.text}-${i}`} style={{ display: 'flex', alignItems: 'center', width: '100%' }}>
                                 <button
                                   type="button"
                                   onClick={() => toggleSymptom(item.text)}
                                   style={{
-                                    fontSize: '0.73rem',
-                                    padding: '0.24rem 0.55rem',
+                                    flex: 1,
+                                    textAlign: 'left',
+                                    fontSize: '0.75rem',
+                                    padding: '0.32rem 0.6rem',
                                     borderRadius: item.isTemplate ? '6px 0 0 6px' : '6px',
                                     cursor: 'pointer',
                                     fontWeight: checked ? 800 : 600,
                                     backgroundColor: checked ? '#0f766e' : '#f8fafc',
                                     color: checked ? '#ffffff' : '#0f172a',
                                     border: checked ? '1.5px solid #0f766e' : '1px solid #cbd5e1',
-                                    display: 'inline-flex',
+                                    display: 'flex',
                                     alignItems: 'center',
-                                    gap: '0.35rem'
+                                    justifyContent: 'space-between',
+                                    gap: '0.4rem'
                                   }}
                                 >
-                                  <span style={{ fontSize: '0.82rem', lineHeight: 1 }}>{checked ? '☑' : '☐'}</span>
-                                  <span>{item.text}</span>
+                                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}>
+                                    <span style={{ fontSize: '0.88rem', lineHeight: 1 }}>{checked ? '☑' : '☐'}</span>
+                                    <span>{item.text}</span>
+                                  </span>
                                   {item.count > 0 && (
-                                    <span style={{ fontSize: '0.62rem', opacity: checked ? 0.9 : 0.65, backgroundColor: checked ? 'rgba(255,255,255,0.2)' : '#e2e8f0', padding: '0.02rem 0.3rem', borderRadius: '8px' }}>
+                                    <span style={{ fontSize: '0.64rem', opacity: checked ? 0.9 : 0.7, backgroundColor: checked ? 'rgba(255,255,255,0.2)' : '#e2e8f0', padding: '0.05rem 0.35rem', borderRadius: '8px', flexShrink: 0 }}>
                                       {item.count}×
                                     </span>
                                   )}
@@ -7353,15 +7164,16 @@ export default function App() {
                                     onClick={() => deleteSymptomSubRow(activeCatObj.id, item.text)}
                                     title={`Remove "${item.text}" from ${activeCatObj.category}`}
                                     style={{
-                                      fontSize: '0.68rem',
-                                      padding: '0.24rem 0.34rem',
+                                      fontSize: '0.75rem',
+                                      padding: '0.32rem 0.5rem',
                                       borderRadius: '0 6px 6px 0',
                                       border: '1px solid #cbd5e1',
                                       borderLeft: 'none',
                                       backgroundColor: '#fff1f2',
                                       color: '#be123c',
                                       cursor: 'pointer',
-                                      fontWeight: 800
+                                      fontWeight: 800,
+                                      alignSelf: 'stretch'
                                     }}
                                   >
                                     ×
@@ -7374,28 +7186,33 @@ export default function App() {
                           {(q || activeSymptomCat === 'az') && filteredAz.map(item => {
                             const checked = isSymptomChecked(item.text);
                             return (
-                              <div key={`az-${item.text}`} style={{ display: 'inline-flex', alignItems: 'center' }}>
+                              <div key={`az-${item.text}`} style={{ display: 'flex', alignItems: 'center', width: '100%' }}>
                                 <button
                                   type="button"
                                   onClick={() => toggleSymptom(item.text)}
                                   style={{
-                                    fontSize: '0.73rem',
-                                    padding: '0.22rem 0.52rem',
+                                    flex: 1,
+                                    textAlign: 'left',
+                                    fontSize: '0.75rem',
+                                    padding: '0.32rem 0.6rem',
                                     borderRadius: item.isCustom ? '6px 0 0 6px' : '6px',
                                     cursor: 'pointer',
                                     fontWeight: checked ? 800 : 600,
                                     backgroundColor: checked ? '#0f766e' : (item.isCustom ? '#f0fdfa' : '#f8fafc'),
                                     color: checked ? '#ffffff' : '#0f172a',
                                     border: checked ? '1.5px solid #0f766e' : (item.isCustom ? '1px solid #5eead4' : '1px solid #cbd5e1'),
-                                    display: 'inline-flex',
+                                    display: 'flex',
                                     alignItems: 'center',
-                                    gap: '0.3rem'
+                                    justifyContent: 'space-between',
+                                    gap: '0.4rem'
                                   }}
                                 >
-                                  <span style={{ fontSize: '0.82rem', lineHeight: 1 }}>{checked ? '☑' : '☐'}</span>
-                                  <span>{item.text}</span>
+                                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}>
+                                    <span style={{ fontSize: '0.88rem', lineHeight: 1 }}>{checked ? '☑' : '☐'}</span>
+                                    <span>{item.text}</span>
+                                  </span>
                                   {item.count > 0 && (
-                                    <span style={{ fontSize: '0.62rem', opacity: checked ? 0.9 : 0.65, backgroundColor: checked ? 'rgba(255,255,255,0.2)' : '#e2e8f0', padding: '0.02rem 0.3rem', borderRadius: '8px' }}>
+                                    <span style={{ fontSize: '0.64rem', opacity: checked ? 0.9 : 0.7, backgroundColor: checked ? 'rgba(255,255,255,0.2)' : '#e2e8f0', padding: '0.05rem 0.35rem', borderRadius: '8px', flexShrink: 0 }}>
                                       {item.count}×
                                     </span>
                                   )}
@@ -7406,15 +7223,16 @@ export default function App() {
                                     onClick={() => removeCustomComplaint(item.text)}
                                     title="Remove custom complaint"
                                     style={{
-                                      fontSize: '0.68rem',
-                                      padding: '0.22rem 0.35rem',
+                                      fontSize: '0.75rem',
+                                      padding: '0.32rem 0.5rem',
                                       borderRadius: '0 6px 6px 0',
                                       border: '1px solid #5eead4',
                                       borderLeft: 'none',
                                       backgroundColor: '#fff1f2',
                                       color: '#be123c',
                                       cursor: 'pointer',
-                                      fontWeight: 800
+                                      fontWeight: 800,
+                                      alignSelf: 'stretch'
                                     }}
                                   >
                                     ×
@@ -7432,22 +7250,27 @@ export default function App() {
                                 type="button"
                                 onClick={() => toggleSymptom(item.text)}
                                 style={{
-                                  fontSize: '0.73rem',
-                                  padding: '0.22rem 0.52rem',
+                                  width: '100%',
+                                  textAlign: 'left',
+                                  fontSize: '0.75rem',
+                                  padding: '0.32rem 0.6rem',
                                   borderRadius: '6px',
                                   cursor: 'pointer',
                                   fontWeight: checked ? 800 : 600,
                                   backgroundColor: checked ? '#0f766e' : '#f8fafc',
                                   color: checked ? '#ffffff' : '#0f172a',
                                   border: checked ? '1.5px solid #0f766e' : '1px solid #cbd5e1',
-                                  display: 'inline-flex',
+                                  display: 'flex',
                                   alignItems: 'center',
-                                  gap: '0.3rem'
+                                  justifyContent: 'space-between',
+                                  gap: '0.4rem'
                                 }}
                               >
-                                <span style={{ fontSize: '0.82rem', lineHeight: 1 }}>{checked ? '☑' : '☐'}</span>
-                                <span>{item.text}</span>
-                                <span style={{ fontSize: '0.62rem', opacity: checked ? 0.9 : 0.65, backgroundColor: checked ? 'rgba(255,255,255,0.2)' : '#e2e8f0', padding: '0.02rem 0.3rem', borderRadius: '8px' }}>
+                                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}>
+                                  <span style={{ fontSize: '0.88rem', lineHeight: 1 }}>{checked ? '☑' : '☐'}</span>
+                                  <span>{item.text}</span>
+                                </span>
+                                <span style={{ fontSize: '0.64rem', opacity: checked ? 0.9 : 0.7, backgroundColor: checked ? 'rgba(255,255,255,0.2)' : '#e2e8f0', padding: '0.05rem 0.35rem', borderRadius: '8px', flexShrink: 0 }}>
                                   {item.count}×
                                 </span>
                               </button>
