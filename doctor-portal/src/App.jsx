@@ -4,7 +4,7 @@ import ReceptionDeskView from './components/ReceptionDeskView';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5001';
 const API_BASE_URL = `${API_URL}/api/v1`;
-
+X$
 const getLocalDateStr = (d = new Date()) => {
   const yr = d.getFullYear();
   const mo = String(d.getMonth() + 1).padStart(2, '0');
@@ -1600,7 +1600,7 @@ export default function App() {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed)) return parsed;
       }
-    } catch (e) {}
+    } catch (e) { }
     return [];
   });
 
@@ -1616,7 +1616,7 @@ export default function App() {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed)) return parsed;
       }
-    } catch (e) {}
+    } catch (e) { }
     return [];
   });
 
@@ -1626,7 +1626,7 @@ export default function App() {
     setCustomComplaints(prev => {
       if (prev.some(item => item.toLowerCase() === clean.toLowerCase())) return prev;
       const next = [...prev, clean].sort((a, b) => a.localeCompare(b));
-      try { localStorage.setItem('doctor_custom_complaints', JSON.stringify(next)); } catch (e) {}
+      try { localStorage.setItem('doctor_custom_complaints', JSON.stringify(next)); } catch (e) { }
       return next;
     });
     if (!isSymptomChecked(clean)) {
@@ -1638,7 +1638,7 @@ export default function App() {
   const removeCustomComplaint = (textToRemove) => {
     setCustomComplaints(prev => {
       const next = prev.filter(item => item.toLowerCase() !== textToRemove.toLowerCase());
-      try { localStorage.setItem('doctor_custom_complaints', JSON.stringify(next)); } catch (e) {}
+      try { localStorage.setItem('doctor_custom_complaints', JSON.stringify(next)); } catch (e) { }
       return next;
     });
   };
@@ -1649,7 +1649,7 @@ export default function App() {
     setCustomDiagnoses(prev => {
       if (prev.some(item => item.toLowerCase() === clean.toLowerCase())) return prev;
       const next = [...prev, clean].sort((a, b) => a.localeCompare(b));
-      try { localStorage.setItem('doctor_custom_diagnoses', JSON.stringify(next)); } catch (e) {}
+      try { localStorage.setItem('doctor_custom_diagnoses', JSON.stringify(next)); } catch (e) { }
       return next;
     });
     if (!isDiagnosisChecked(clean)) {
@@ -1661,7 +1661,7 @@ export default function App() {
   const removeCustomDiagnosis = (textToRemove) => {
     setCustomDiagnoses(prev => {
       const next = prev.filter(item => item.toLowerCase() !== textToRemove.toLowerCase());
-      try { localStorage.setItem('doctor_custom_diagnoses', JSON.stringify(next)); } catch (e) {}
+      try { localStorage.setItem('doctor_custom_diagnoses', JSON.stringify(next)); } catch (e) { }
       return next;
     });
   };
@@ -6902,47 +6902,80 @@ export default function App() {
                     });
                     const activeSectionItems = Array.from(sectionMap.values());
 
+                    const rankedSearchMatches = q
+                      ? [...allAzComplaints]
+                          .filter(item => item.text.toLowerCase().includes(q))
+                          .sort((a, b) => {
+                            const aStarts = a.text.toLowerCase().startsWith(q) ? 1 : 0;
+                            const bStarts = b.text.toLowerCase().startsWith(q) ? 1 : 0;
+                            if (bStarts !== aStarts) return bStarts - aStarts;
+                            if ((b.count || 0) !== (a.count || 0)) return (b.count || 0) - (a.count || 0);
+                            return a.text.localeCompare(b.text);
+                          })
+                      : [];
+                    const hasExactSearchMatch = q && allAzComplaints.some(item => item.text.toLowerCase() === q);
+
                     return (
                       <div
                         style={{
                           position: 'absolute',
                           top: '2.25rem',
                           left: 0,
-                          width: '490px',
-                          maxWidth: '92vw',
+                          width: '680px',
+                          maxWidth: '94vw',
                           backgroundColor: '#ffffff',
                           border: '1.5px solid #0f766e',
                           borderRadius: '10px',
-                          boxShadow: '0 18px 40px rgba(15, 23, 42, 0.22)',
+                          boxShadow: '0 20px 44px rgba(15, 23, 42, 0.24)',
                           zIndex: 9990,
-                          padding: '0.7rem',
+                          padding: '0.8rem',
                           display: 'flex',
                           flexDirection: 'column',
-                          gap: '0.5rem'
+                          gap: '0.55rem'
                         }}
                       >
-                        {/* Header + Search */}
+                        {/* Header + Smart Search */}
                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                          <input
-                            ref={symptomSearchInputRef}
-                            type="text"
-                            placeholder={`Search ${allAzComplaints.length} symptoms across all sections...`}
-                            value={symptomSearchQuery}
-                            onChange={e => setSymptomSearchQuery(e.target.value)}
-                            style={{
-                              flex: 1,
-                              padding: '0.38rem 0.6rem',
-                              fontSize: '0.78rem',
-                              border: '1.5px solid #cbd5e1',
-                              borderRadius: '6px',
-                              outline: 'none'
-                            }}
-                          />
+                          <div style={{ flex: 1, position: 'relative', display: 'flex', alignItems: 'center' }}>
+                            <input
+                              ref={symptomSearchInputRef}
+                              type="text"
+                              placeholder={`Search ${allAzComplaints.length} symptoms (e.g. type "ins" -> Enter to check, or type new to auto-add)...`}
+                              value={symptomSearchQuery}
+                              onChange={e => setSymptomSearchQuery(e.target.value)}
+                              onKeyDown={e => {
+                                if (e.key === 'Enter') {
+                                  e.preventDefault();
+                                  e.stopPropagation();
+                                  const raw = symptomSearchQuery.trim();
+                                  if (!raw) return;
+                                  if (rankedSearchMatches.length > 0) {
+                                    toggleSymptom(rankedSearchMatches[0].text);
+                                    setSymptomSearchQuery('');
+                                  } else {
+                                    if (activeCatObj) {
+                                      addSymptomSubRow(activeCatObj.id, raw);
+                                    }
+                                    addCustomComplaint(raw);
+                                    setSymptomSearchQuery('');
+                                  }
+                                }
+                              }}
+                              style={{
+                                width: '100%',
+                                padding: '0.42rem 0.65rem',
+                                fontSize: '0.8rem',
+                                border: '1.5px solid #cbd5e1',
+                                borderRadius: '6px',
+                                outline: 'none'
+                              }}
+                            />
+                          </div>
                           {symptomSearchQuery && (
                             <button
                               type="button"
                               onClick={() => setSymptomSearchQuery('')}
-                              style={{ padding: '0.28rem 0.5rem', fontSize: '0.72rem', backgroundColor: '#f1f5f9', border: '1px solid #cbd5e1', borderRadius: '6px', cursor: 'pointer', fontWeight: 700 }}
+                              style={{ padding: '0.32rem 0.55rem', fontSize: '0.72rem', backgroundColor: '#f1f5f9', border: '1px solid #cbd5e1', borderRadius: '6px', cursor: 'pointer', fontWeight: 700 }}
                             >
                               ✕
                             </button>
@@ -6950,11 +6983,37 @@ export default function App() {
                           <button
                             type="button"
                             onClick={() => setShowSymptomDrawer(false)}
-                            style={{ padding: '0.32rem 0.65rem', fontSize: '0.74rem', backgroundColor: '#0f766e', color: '#ffffff', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: 800 }}
+                            style={{ padding: '0.36rem 0.75rem', fontSize: '0.76rem', backgroundColor: '#0f766e', color: '#ffffff', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: 800 }}
                           >
                             Done
                           </button>
                         </div>
+
+                        {/* Live Search Suggestion Hint */}
+                        {q && (
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', fontSize: '0.7rem', color: '#0f766e', backgroundColor: '#f0fdfa', padding: '0.28rem 0.55rem', borderRadius: '6px', border: '1px solid #99f6e4' }}>
+                            <span>
+                              {rankedSearchMatches.length > 0
+                                ? <>Press <strong>Enter</strong> to toggle <strong>"{rankedSearchMatches[0].text}"</strong> ({rankedSearchMatches.length} match{rankedSearchMatches.length > 1 ? 'es' : ''})</>
+                                : <>No match found — press <strong>Enter</strong> to add <strong>"{symptomSearchQuery.trim()}"</strong> to {activeCatObj?.category || 'list'} & check it</>}
+                            </span>
+                            {!hasExactSearchMatch && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const raw = symptomSearchQuery.trim();
+                                  if (!raw) return;
+                                  if (activeCatObj) addSymptomSubRow(activeCatObj.id, raw);
+                                  addCustomComplaint(raw);
+                                  setSymptomSearchQuery('');
+                                }}
+                                style={{ padding: '0.14rem 0.48rem', fontSize: '0.68rem', fontWeight: 800, backgroundColor: '#0f766e', color: '#ffffff', border: 'none', borderRadius: '4px', cursor: 'pointer', whiteSpace: 'nowrap' }}
+                              >
+                                + Save "{symptomSearchQuery.trim()}" to List
+                              </button>
+                            )}
+                          </div>
+                        )}
 
                         {/* Section Tabs + "+ New Section" */}
                         {!q && (
@@ -7117,25 +7176,27 @@ export default function App() {
                           )}
                         </div>
 
-                        {/* Checkable Symptoms Area (One Below Other Vertical List) */}
-                        <div style={{ maxHeight: '230px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '0.28rem', paddingRight: '0.2rem' }}>
-                          {!q && activeSymptomCat !== 'az' && activeSymptomCat !== 'history' && activeSectionItems.length === 0 && (
-                            <div style={{ fontSize: '0.75rem', color: '#64748b', padding: '0.75rem', textAlign: 'center', backgroundColor: '#f8fafc', borderRadius: '6px', border: '1px dashed #cbd5e1' }}>
+                        {/* Checkable Symptoms Area (Professional 3-Column Horizontal Grid) */}
+                        <div style={{ maxHeight: '300px', overflowY: 'auto', display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '0.38rem', alignContent: 'start', paddingRight: '0.2rem' }}>
+                          {!q && activeSectionItems.length === 0 && (
+                            <div style={{ gridColumn: '1 / -1', fontSize: '0.76rem', color: '#64748b', padding: '0.85rem', textAlign: 'center', backgroundColor: '#f8fafc', borderRadius: '6px', border: '1px dashed #cbd5e1' }}>
                               No symptoms in "{activeCatObj?.category}" yet. Add one above!
                             </div>
                           )}
-                          {!q && activeSymptomCat !== 'az' && activeSymptomCat !== 'history' && activeSectionItems.map((item, i) => {
+                          {!q && activeSectionItems.map((item, i) => {
                             const checked = isSymptomChecked(item.text);
                             return (
-                              <div key={`sec-${activeCatObj?.id}-${item.text}-${i}`} style={{ display: 'flex', alignItems: 'center', width: '100%' }}>
+                              <div key={`sec-${activeCatObj?.id}-${item.text}-${i}`} style={{ display: 'flex', alignItems: 'stretch', minWidth: 0 }}>
                                 <button
                                   type="button"
                                   onClick={() => toggleSymptom(item.text)}
+                                  title={item.text}
                                   style={{
                                     flex: 1,
+                                    minWidth: 0,
                                     textAlign: 'left',
-                                    fontSize: '0.75rem',
-                                    padding: '0.32rem 0.6rem',
+                                    fontSize: '0.74rem',
+                                    padding: '0.34rem 0.5rem',
                                     borderRadius: item.isTemplate ? '6px 0 0 6px' : '6px',
                                     cursor: 'pointer',
                                     fontWeight: checked ? 800 : 600,
@@ -7145,15 +7206,15 @@ export default function App() {
                                     display: 'flex',
                                     alignItems: 'center',
                                     justifyContent: 'space-between',
-                                    gap: '0.4rem'
+                                    gap: '0.3rem'
                                   }}
                                 >
-                                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}>
-                                    <span style={{ fontSize: '0.88rem', lineHeight: 1 }}>{checked ? '☑' : '☐'}</span>
-                                    <span>{item.text}</span>
+                                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', minWidth: 0 }}>
+                                    <span style={{ fontSize: '0.85rem', lineHeight: 1, flexShrink: 0 }}>{checked ? '☑' : '☐'}</span>
+                                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.text}</span>
                                   </span>
                                   {item.count > 0 && (
-                                    <span style={{ fontSize: '0.64rem', opacity: checked ? 0.9 : 0.7, backgroundColor: checked ? 'rgba(255,255,255,0.2)' : '#e2e8f0', padding: '0.05rem 0.35rem', borderRadius: '8px', flexShrink: 0 }}>
+                                    <span style={{ fontSize: '0.62rem', opacity: checked ? 0.9 : 0.7, backgroundColor: checked ? 'rgba(255,255,255,0.2)' : '#e2e8f0', padding: '0.04rem 0.3rem', borderRadius: '8px', flexShrink: 0 }}>
                                       {item.count}×
                                     </span>
                                   )}
@@ -7164,8 +7225,8 @@ export default function App() {
                                     onClick={() => deleteSymptomSubRow(activeCatObj.id, item.text)}
                                     title={`Remove "${item.text}" from ${activeCatObj.category}`}
                                     style={{
-                                      fontSize: '0.75rem',
-                                      padding: '0.32rem 0.5rem',
+                                      fontSize: '0.74rem',
+                                      padding: '0.34rem 0.42rem',
                                       borderRadius: '0 6px 6px 0',
                                       border: '1px solid #cbd5e1',
                                       borderLeft: 'none',
@@ -7173,7 +7234,7 @@ export default function App() {
                                       color: '#be123c',
                                       cursor: 'pointer',
                                       fontWeight: 800,
-                                      alignSelf: 'stretch'
+                                      flexShrink: 0
                                     }}
                                   >
                                     ×
@@ -7183,36 +7244,42 @@ export default function App() {
                             );
                           })}
 
-                          {(q || activeSymptomCat === 'az') && filteredAz.map(item => {
+                          {q && rankedSearchMatches.map((item, idx) => {
                             const checked = isSymptomChecked(item.text);
+                            const isTopHit = idx === 0;
                             return (
-                              <div key={`az-${item.text}`} style={{ display: 'flex', alignItems: 'center', width: '100%' }}>
+                              <div key={`search-${item.text}`} style={{ display: 'flex', alignItems: 'stretch', minWidth: 0 }}>
                                 <button
                                   type="button"
-                                  onClick={() => toggleSymptom(item.text)}
+                                  onClick={() => {
+                                    toggleSymptom(item.text);
+                                    setSymptomSearchQuery('');
+                                  }}
+                                  title={item.text}
                                   style={{
                                     flex: 1,
+                                    minWidth: 0,
                                     textAlign: 'left',
-                                    fontSize: '0.75rem',
-                                    padding: '0.32rem 0.6rem',
+                                    fontSize: '0.74rem',
+                                    padding: '0.34rem 0.5rem',
                                     borderRadius: item.isCustom ? '6px 0 0 6px' : '6px',
                                     cursor: 'pointer',
                                     fontWeight: checked ? 800 : 600,
-                                    backgroundColor: checked ? '#0f766e' : (item.isCustom ? '#f0fdfa' : '#f8fafc'),
+                                    backgroundColor: checked ? '#0f766e' : (isTopHit ? '#ecfdf5' : '#f8fafc'),
                                     color: checked ? '#ffffff' : '#0f172a',
-                                    border: checked ? '1.5px solid #0f766e' : (item.isCustom ? '1px solid #5eead4' : '1px solid #cbd5e1'),
+                                    border: checked ? '1.5px solid #0f766e' : (isTopHit ? '1.5px solid #14b8a6' : '1px solid #cbd5e1'),
                                     display: 'flex',
                                     alignItems: 'center',
                                     justifyContent: 'space-between',
-                                    gap: '0.4rem'
+                                    gap: '0.3rem'
                                   }}
                                 >
-                                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}>
-                                    <span style={{ fontSize: '0.88rem', lineHeight: 1 }}>{checked ? '☑' : '☐'}</span>
-                                    <span>{item.text}</span>
+                                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', minWidth: 0 }}>
+                                    <span style={{ fontSize: '0.85rem', lineHeight: 1, flexShrink: 0 }}>{checked ? '☑' : '☐'}</span>
+                                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.text}</span>
                                   </span>
                                   {item.count > 0 && (
-                                    <span style={{ fontSize: '0.64rem', opacity: checked ? 0.9 : 0.7, backgroundColor: checked ? 'rgba(255,255,255,0.2)' : '#e2e8f0', padding: '0.05rem 0.35rem', borderRadius: '8px', flexShrink: 0 }}>
+                                    <span style={{ fontSize: '0.62rem', opacity: checked ? 0.9 : 0.7, backgroundColor: checked ? 'rgba(255,255,255,0.2)' : '#e2e8f0', padding: '0.04rem 0.3rem', borderRadius: '8px', flexShrink: 0 }}>
                                       {item.count}×
                                     </span>
                                   )}
@@ -7223,8 +7290,8 @@ export default function App() {
                                     onClick={() => removeCustomComplaint(item.text)}
                                     title="Remove custom complaint"
                                     style={{
-                                      fontSize: '0.75rem',
-                                      padding: '0.32rem 0.5rem',
+                                      fontSize: '0.74rem',
+                                      padding: '0.34rem 0.42rem',
                                       borderRadius: '0 6px 6px 0',
                                       border: '1px solid #5eead4',
                                       borderLeft: 'none',
@@ -7232,7 +7299,7 @@ export default function App() {
                                       color: '#be123c',
                                       cursor: 'pointer',
                                       fontWeight: 800,
-                                      alignSelf: 'stretch'
+                                      flexShrink: 0
                                     }}
                                   >
                                     ×
@@ -7242,48 +7309,15 @@ export default function App() {
                             );
                           })}
 
-                          {!q && activeSymptomCat === 'history' && filteredHistory.map(item => {
-                            const checked = isSymptomChecked(item.text);
-                            return (
-                              <button
-                                key={`hist-${item.text}`}
-                                type="button"
-                                onClick={() => toggleSymptom(item.text)}
-                                style={{
-                                  width: '100%',
-                                  textAlign: 'left',
-                                  fontSize: '0.75rem',
-                                  padding: '0.32rem 0.6rem',
-                                  borderRadius: '6px',
-                                  cursor: 'pointer',
-                                  fontWeight: checked ? 800 : 600,
-                                  backgroundColor: checked ? '#0f766e' : '#f8fafc',
-                                  color: checked ? '#ffffff' : '#0f172a',
-                                  border: checked ? '1.5px solid #0f766e' : '1px solid #cbd5e1',
-                                  display: 'flex',
-                                  alignItems: 'center',
-                                  justifyContent: 'space-between',
-                                  gap: '0.4rem'
-                                }}
-                              >
-                                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}>
-                                  <span style={{ fontSize: '0.88rem', lineHeight: 1 }}>{checked ? '☑' : '☐'}</span>
-                                  <span>{item.text}</span>
-                                </span>
-                                <span style={{ fontSize: '0.64rem', opacity: checked ? 0.9 : 0.7, backgroundColor: checked ? 'rgba(255,255,255,0.2)' : '#e2e8f0', padding: '0.05rem 0.35rem', borderRadius: '8px', flexShrink: 0 }}>
-                                  {item.count}×
-                                </span>
-                              </button>
-                            );
-                          })}
-
-                          {q && filteredAz.length === 0 && (
-                            <div style={{ fontSize: '0.75rem', color: '#64748b', padding: '0.5rem', width: '100%', textAlign: 'center' }}>
+                          {q && rankedSearchMatches.length === 0 && (
+                            <div style={{ gridColumn: '1 / -1', fontSize: '0.76rem', color: '#64748b', padding: '0.75rem', textAlign: 'center', backgroundColor: '#f8fafc', borderRadius: '6px', border: '1px dashed #cbd5e1' }}>
                               No matches for "{symptomSearchQuery}".{' '}
                               <button
                                 type="button"
                                 onClick={() => {
-                                  addCustomComplaint(symptomSearchQuery);
+                                  const raw = symptomSearchQuery.trim();
+                                  if (activeCatObj) addSymptomSubRow(activeCatObj.id, raw);
+                                  addCustomComplaint(raw);
                                   setSymptomSearchQuery('');
                                 }}
                                 style={{ color: '#0f766e', fontWeight: 800, background: 'none', border: 'none', cursor: 'pointer', textDecoration: 'underline' }}
