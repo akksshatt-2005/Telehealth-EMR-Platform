@@ -238,94 +238,14 @@ const ALL_FONTS = [
 ];
 
 const DEFAULT_DIAGNOSIS_TEMPLATES = [
-  {
-    id: 'anxiety',
-    category: 'Anxiety & Panic',
-    icon: '⚡',
-    diagnoses: [
-      'Generalized Anxiety Disorder (GAD)',
-      'Panic Disorder',
-      'Panic Disorder with Agoraphobia',
-      'Social Anxiety Disorder',
-      'Mixed Anxiety & Depressive Disorder',
-      'Adjustment Disorder with Anxiety',
-      'Acute Stress Reaction',
-      'Post-Traumatic Stress Disorder (PTSD)'
-    ]
-  },
-  {
-    id: 'mood',
-    category: 'Mood & Depression',
-    icon: '🌧️',
-    diagnoses: [
-      'Major Depressive Disorder (MDD)',
-      'Mild Depressive Episode',
-      'Moderate Depressive Episode with Somatic Syndrome',
-      'Recurrent Depressive Disorder (RDD)',
-      'Dysthymia / Persistent Depressive Disorder',
-      'Bipolar Affective Disorder (BPAD) - Mania',
-      'Bipolar Affective Disorder (BPAD) - Depression',
-      'Postpartum Depression'
-    ]
-  },
-  {
-    id: 'headache',
-    category: 'Headache & Migraine',
-    icon: '🤕',
-    diagnoses: [
-      'Episodic Migraine without Aura',
-      'Migraine with Aura',
-      'Chronic Migraine',
-      'Tension-Type Headache (TTH)',
-      'Cluster Headache',
-      'Vertigo / Vestibular Migraine',
-      'Cervicogenic Headache'
-    ]
-  },
-  {
-    id: 'sleep_ocd',
-    category: 'Sleep, OCD & Somatoform',
-    icon: '🌙',
-    diagnoses: [
-      'Primary Insomnia',
-      'Chronic Insomnia Disorder',
-      'Obsessive-Compulsive Disorder (OCD)',
-      'Somatoform Pain Disorder',
-      'Somatization Disorder',
-      'Dissociative / Conversion Disorder',
-      'Irritable Bowel Syndrome (Functional / Stress-induced)'
-    ]
-  },
-  {
-    id: 'neuro_psych',
-    category: 'Neuro & Psychosis',
-    icon: '🧠',
-    diagnoses: [
-      'Schizophrenia',
-      'Acute & Transient Psychotic Disorder',
-      'Delusional Disorder',
-      'Epilepsy / Seizure Disorder',
-      'Neuropathic Pain / Peripheral Neuropathy',
-      'Dementia / Cognitive Decline',
-      'Parkinsonism / Essential Tremor',
-      'ADHD (Attention-Deficit / Hyperactivity Disorder)'
-    ]
-  },
-  {
-    id: 'deaddiction',
-    category: 'De-addiction & General',
-    icon: '🛡️',
-    diagnoses: [
-      'Alcohol Use Disorder / Dependence',
-      'Alcohol Withdrawal Syndrome',
-      'Nicotine / Tobacco Dependence',
-      'Opioid Dependence Syndrome',
-      'Cannabis Use Disorder',
-      'Cervical Spondylosis',
-      'Acute Lumbosacral Muscular Strain',
-      'Psychosexual Dysfunction / Erectile Dysfunction'
-    ]
-  }
+  { id: 'depression', category: 'Depression', icon: '🌧️', diagnoses: [] },
+  { id: 'migraine', category: 'Migraine & Headache', icon: '🤕', diagnoses: [] },
+  { id: 'anxiety', category: 'Anxiety & Panic', icon: '⚡', diagnoses: [] },
+  { id: 'insomnia', category: 'Insomnia & Sleep', icon: '🌙', diagnoses: [] },
+  { id: 'somatic_gi', category: 'Somatic, Pain & GI', icon: '🩺', diagnoses: [] },
+  { id: 'psychosis', category: 'Anger & Psychosis', icon: '🧠', diagnoses: [] },
+  { id: 'ocd', category: 'OCD', icon: '🔄', diagnoses: [] },
+  { id: 'bipolar', category: 'Bipolar & Mania', icon: '🔥', diagnoses: [] }
 ];
 
 const COMPLAINT_QUICK_BUNDLES = [
@@ -1604,11 +1524,67 @@ export default function App() {
     return [];
   });
 
+  const [diagnosisTemplates, setDiagnosisTemplates] = useState(() => {
+    try {
+      const saved = localStorage.getItem('doctor_diagnosis_sections_v3');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch (e) {}
+    return DEFAULT_DIAGNOSIS_TEMPLATES;
+  });
+  const saveDiagnosisTemplates = (newTemplates) => {
+    setDiagnosisTemplates(newTemplates);
+    try {
+      localStorage.setItem('doctor_diagnosis_sections_v3', JSON.stringify(newTemplates));
+    } catch (e) {}
+  };
+  const addDiagnosisSection = (name, icon = '📋') => {
+    if (!name || !name.trim()) return;
+    const id = `diag-sec-${Date.now()}`;
+    const updated = [...diagnosisTemplates, { id, category: name.trim(), icon, diagnoses: [] }];
+    saveDiagnosisTemplates(updated);
+    setActiveDiagnosisCat(id);
+  };
+  const deleteDiagnosisSection = (id) => {
+    const cat = diagnosisTemplates.find(c => c.id === id);
+    if (!window.confirm(`Delete section "${cat?.category || 'this'}"?`)) return;
+    const updated = diagnosisTemplates.filter(c => c.id !== id);
+    saveDiagnosisTemplates(updated);
+    if (activeDiagnosisCat === id && updated.length > 0) {
+      setActiveDiagnosisCat(updated[0].id);
+    }
+  };
+  const addDiagnosisSubRow = (categoryId, diagText) => {
+    if (!diagText || !diagText.trim()) return;
+    const cleanText = diagText.trim();
+    const updated = diagnosisTemplates.map(cat => {
+      if (cat.id === categoryId) {
+        if ((cat.diagnoses || []).some(d => d.toLowerCase() === cleanText.toLowerCase())) return cat;
+        return { ...cat, diagnoses: [...(cat.diagnoses || []), cleanText] };
+      }
+      return cat;
+    });
+    saveDiagnosisTemplates(updated);
+  };
+  const deleteDiagnosisSubRow = (categoryId, diagText) => {
+    const updated = diagnosisTemplates.map(cat => {
+      if (cat.id === categoryId) {
+        return { ...cat, diagnoses: (cat.diagnoses || []).filter(d => d !== diagText) };
+      }
+      return cat;
+    });
+    saveDiagnosisTemplates(updated);
+  };
+
   const [showDiagnosisDrawer, setShowDiagnosisDrawer] = useState(false);
-  const [activeDiagnosisCat, setActiveDiagnosisCat] = useState('az');
-  const [diagnosisLetterFilter, setDiagnosisLetterFilter] = useState('ALL');
+  const [activeDiagnosisCat, setActiveDiagnosisCat] = useState('depression');
   const [diagnosisSearchQuery, setDiagnosisSearchQuery] = useState('');
   const [newCustomDiagnosis, setNewCustomDiagnosis] = useState('');
+  const [showNewDiagSectionInput, setShowNewDiagSectionInput] = useState(false);
+  const [newDiagSectionName, setNewDiagSectionName] = useState('');
+  const [diagnosisHighlightedIndex, setDiagnosisHighlightedIndex] = useState(0);
   const [customDiagnoses, setCustomDiagnoses] = useState(() => {
     try {
       const saved = localStorage.getItem('doctor_custom_diagnoses');
@@ -1670,6 +1646,7 @@ export default function App() {
   const symptomSearchInputRef = useRef(null);
   const symptomGridRef = useRef(null);
   const diagnosisSearchInputRef = useRef(null);
+  const diagnosisGridRef = useRef(null);
 
   useEffect(() => {
     if (!showSymptomDrawer || !symptomGridRef.current) return;
@@ -1678,6 +1655,14 @@ export default function App() {
       itemEl.scrollIntoView({ block: 'nearest' });
     }
   }, [symptomHighlightedIndex, showSymptomDrawer, symptomSearchQuery, activeSymptomCat]);
+
+  useEffect(() => {
+    if (!showDiagnosisDrawer || !diagnosisGridRef.current) return;
+    const itemEl = diagnosisGridRef.current.children[diagnosisHighlightedIndex];
+    if (itemEl && typeof itemEl.scrollIntoView === 'function') {
+      itemEl.scrollIntoView({ block: 'nearest' });
+    }
+  }, [diagnosisHighlightedIndex, showDiagnosisDrawer, diagnosisSearchQuery, activeDiagnosisCat]);
 
   // Extract frequency-ranked complaints & diagnoses from all saved patient records (offlineRxList)
   const historicalComplaints = useMemo(() => {
@@ -1735,6 +1720,45 @@ export default function App() {
       result[secId] = Array.from(countsMap.values())
         .sort((a, b) => b.count - a.count)
         .slice(0, 18);
+    });
+    return result;
+  }, [offlineRxList]);
+
+  // Analyze past 240+ patient records to map real-world diagnoses into each clinical section
+  const analyzedSectionDiagnoses = useMemo(() => {
+    const sectionBuckets = new Map();
+    const sectionMatchers = [
+      { id: 'depression', regex: /\b(depress|mdd|rdd|dysthymi|sad|low mood)\b/i },
+      { id: 'migraine', regex: /\b(migraine|headache|tth|tension|vertigo|cephalalgia)\b/i },
+      { id: 'anxiety', regex: /\b(anxiety|panic|gad|agoraphobia|phobia|stress|palpitation)\b/i },
+      { id: 'insomnia', regex: /\b(insomnia|sleep|parasomnia|nightmare)\b/i },
+      { id: 'somatic_gi', regex: /\b(somato|body pain|myalgia|gastr|acidity|constipat|spondyl|strain|ibs)\b/i },
+      { id: 'psychosis', regex: /\b(psychos|schizo|delusion|anger|aggress|hallucin|catatonia)\b/i },
+      { id: 'ocd', regex: /\b(ocd|obsess|compuls)\b/i },
+      { id: 'bipolar', regex: /\b(bipolar|bpad|mania|hypomania)\b/i }
+    ];
+
+    (offlineRxList || []).forEach(rx => {
+      if (!rx?.diagnosis || typeof rx.diagnosis !== 'string') return;
+      const raw = rx.diagnosis.trim();
+      if (raw.length < 2) return;
+      const lower = raw.toLowerCase();
+      const matchedIds = sectionMatchers.filter(m => m.regex.test(lower)).map(m => m.id);
+      if (matchedIds.length === 0) return;
+
+      matchedIds.forEach(secId => {
+        if (!sectionBuckets.has(secId)) sectionBuckets.set(secId, new Map());
+        const counts = sectionBuckets.get(secId);
+        const prev = counts.get(lower);
+        counts.set(lower, { text: prev ? prev.text : raw, count: (prev ? prev.count : 0) + 1 });
+      });
+    });
+
+    const result = {};
+    sectionBuckets.forEach((countsMap, secId) => {
+      result[secId] = Array.from(countsMap.values())
+        .sort((a, b) => b.count - a.count)
+        .slice(0, 24);
     });
     return result;
   }, [offlineRxList]);
@@ -7446,11 +7470,10 @@ export default function App() {
                   {/* Overflowing Floating Diagnosis Picker Popover */}
                   {showDiagnosisDrawer && (() => {
                     const q = diagnosisSearchQuery.trim().toLowerCase();
-                    const allDiagTemplates = DEFAULT_DIAGNOSIS_TEMPLATES.flatMap(cat =>
-                      cat.diagnoses.map(d => ({ text: d, category: cat.category, icon: cat.icon }))
+                    const allDiagTemplates = (diagnosisTemplates || []).flatMap(cat =>
+                      (cat.diagnoses || []).map(d => ({ text: d, category: cat.category, icon: cat.icon }))
                     );
 
-                    // Combined deduplicated A-Z list (custom + history + templates)
                     const azDiagMap = new Map();
                     customDiagnoses.forEach(d => {
                       azDiagMap.set(d.toLowerCase(), { text: d, isCustom: true, count: 0 });
@@ -7470,20 +7493,38 @@ export default function App() {
                       }
                     });
                     const allAzDiagnoses = Array.from(azDiagMap.values()).sort((a, b) => a.text.localeCompare(b.text));
-                    const availableDiagLetters = Array.from(new Set(allAzDiagnoses.map(i => i.text[0]?.toUpperCase()).filter(ch => ch && /[A-Z]/.test(ch)))).sort();
 
-                    const filteredAzDiag = allAzDiagnoses.filter(item => {
-                      if (q) return item.text.toLowerCase().includes(q);
-                      if (diagnosisLetterFilter !== 'ALL') return item.text[0]?.toUpperCase() === diagnosisLetterFilter;
-                      return true;
+                    const activeCatObj = (diagnosisTemplates || []).find(c => c.id === activeDiagnosisCat) || diagnosisTemplates[0];
+                    const sectionMap = new Map();
+                    (activeCatObj?.diagnoses || []).forEach(d => {
+                      sectionMap.set(d.toLowerCase(), { text: d, count: 0, isTemplate: true });
                     });
-                    const filteredHistDiag = q
-                      ? historicalDiagnoses.filter(h => h.text.toLowerCase().includes(q))
-                      : historicalDiagnoses;
-                    const activeCatObj = DEFAULT_DIAGNOSIS_TEMPLATES.find(c => c.id === activeDiagnosisCat) || DEFAULT_DIAGNOSIS_TEMPLATES[0];
-                    const filteredCatDiag = q
-                      ? allDiagTemplates.filter(item => item.text.toLowerCase().includes(q) || item.category.toLowerCase().includes(q))
-                      : activeCatObj.diagnoses.map(d => ({ text: d, category: activeCatObj.category, icon: activeCatObj.icon }));
+                    (analyzedSectionDiagnoses[activeCatObj?.id] || []).forEach(item => {
+                      const key = item.text.toLowerCase();
+                      if (sectionMap.has(key)) {
+                        sectionMap.get(key).count = item.count;
+                      } else {
+                        sectionMap.set(key, { text: item.text, count: item.count, isTemplate: false });
+                      }
+                    });
+                    const activeSectionDiags = Array.from(sectionMap.values());
+
+                    const rankedDiagMatches = q
+                      ? [...allAzDiagnoses]
+                          .filter(item => item.text.toLowerCase().includes(q))
+                          .sort((a, b) => {
+                            const aStarts = a.text.toLowerCase().startsWith(q) ? 1 : 0;
+                            const bStarts = b.text.toLowerCase().startsWith(q) ? 1 : 0;
+                            if (bStarts !== aStarts) return bStarts - aStarts;
+                            if ((b.count || 0) !== (a.count || 0)) return (b.count || 0) - (a.count || 0);
+                            return a.text.localeCompare(b.text);
+                          })
+                      : [];
+                    const hasExactDiagMatch = q && allAzDiagnoses.some(item => item.text.toLowerCase() === q);
+                    const visibleDiagItems = q ? rankedDiagMatches : activeSectionDiags;
+                    const safeDiagHighlightIdx = visibleDiagItems.length > 0
+                      ? Math.min(diagnosisHighlightedIndex, visibleDiagItems.length - 1)
+                      : 0;
 
                     return (
                       <div
@@ -7491,41 +7532,91 @@ export default function App() {
                           position: 'absolute',
                           top: '2.25rem',
                           right: 0,
-                          width: '470px',
-                          maxWidth: '92vw',
+                          width: '680px',
+                          maxWidth: '94vw',
                           backgroundColor: '#ffffff',
                           border: '1.5px solid #0f766e',
                           borderRadius: '10px',
-                          boxShadow: '0 18px 40px rgba(15, 23, 42, 0.22)',
+                          boxShadow: '0 20px 44px rgba(15, 23, 42, 0.24)',
                           zIndex: 9990,
-                          padding: '0.7rem',
+                          padding: '0.8rem',
                           display: 'flex',
                           flexDirection: 'column',
-                          gap: '0.5rem'
+                          gap: '0.55rem'
                         }}
                       >
-                        {/* Header + Search */}
+                        {/* Header + Smart Search */}
                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                          <input
-                            ref={diagnosisSearchInputRef}
-                            type="text"
-                            placeholder={`Search ${allAzDiagnoses.length} diagnoses (A-Z)...`}
-                            value={diagnosisSearchQuery}
-                            onChange={e => setDiagnosisSearchQuery(e.target.value)}
-                            style={{
-                              flex: 1,
-                              padding: '0.38rem 0.6rem',
-                              fontSize: '0.78rem',
-                              border: '1.5px solid #cbd5e1',
-                              borderRadius: '6px',
-                              outline: 'none'
-                            }}
-                          />
+                          <div style={{ flex: 1, position: 'relative', display: 'flex', alignItems: 'center' }}>
+                            <input
+                              ref={diagnosisSearchInputRef}
+                              type="text"
+                              placeholder={`Search ${allAzDiagnoses.length} diagnoses (use Arrow keys + Enter to select, or type new to auto-add)...`}
+                              value={diagnosisSearchQuery}
+                              onChange={e => {
+                                setDiagnosisSearchQuery(e.target.value);
+                                setDiagnosisHighlightedIndex(0);
+                              }}
+                              onKeyDown={e => {
+                                const len = visibleDiagItems.length;
+                                if (e.key === 'ArrowRight' && len > 0) {
+                                  e.preventDefault();
+                                  setDiagnosisHighlightedIndex(prev => (prev + 1) % len);
+                                } else if (e.key === 'ArrowLeft' && len > 0) {
+                                  e.preventDefault();
+                                  setDiagnosisHighlightedIndex(prev => (prev - 1 + len) % len);
+                                } else if (e.key === 'ArrowDown' && len > 0) {
+                                  e.preventDefault();
+                                  setDiagnosisHighlightedIndex(prev => (prev + 3 < len ? prev + 3 : prev % 3 < len ? prev % 3 : 0));
+                                } else if (e.key === 'ArrowUp' && len > 0) {
+                                  e.preventDefault();
+                                  setDiagnosisHighlightedIndex(prev => {
+                                    if (prev - 3 >= 0) return prev - 3;
+                                    const col = prev % 3;
+                                    const lastRowIdx = Math.floor((len - 1 - col) / 3) * 3 + col;
+                                    return lastRowIdx >= 0 && lastRowIdx < len ? lastRowIdx : len - 1;
+                                  });
+                                } else if (e.key === 'Enter') {
+                                  e.preventDefault();
+                                  e.stopPropagation();
+                                  const raw = diagnosisSearchQuery.trim();
+                                  if (len > 0) {
+                                    const target = visibleDiagItems[safeDiagHighlightIdx] || visibleDiagItems[0];
+                                    if (target) {
+                                      toggleDiagnosis(target.text);
+                                      if (q) {
+                                        setDiagnosisSearchQuery('');
+                                        setDiagnosisHighlightedIndex(0);
+                                      }
+                                    }
+                                  } else if (raw) {
+                                    if (activeCatObj) {
+                                      addDiagnosisSubRow(activeCatObj.id, raw);
+                                    }
+                                    addCustomDiagnosis(raw);
+                                    setDiagnosisSearchQuery('');
+                                    setDiagnosisHighlightedIndex(0);
+                                  }
+                                }
+                              }}
+                              style={{
+                                width: '100%',
+                                padding: '0.42rem 0.65rem',
+                                fontSize: '0.8rem',
+                                border: '1.5px solid #cbd5e1',
+                                borderRadius: '6px',
+                                outline: 'none'
+                              }}
+                            />
+                          </div>
                           {diagnosisSearchQuery && (
                             <button
                               type="button"
-                              onClick={() => setDiagnosisSearchQuery('')}
-                              style={{ padding: '0.28rem 0.5rem', fontSize: '0.72rem', backgroundColor: '#f1f5f9', border: '1px solid #cbd5e1', borderRadius: '6px', cursor: 'pointer', fontWeight: 700 }}
+                              onClick={() => {
+                                setDiagnosisSearchQuery('');
+                                setDiagnosisHighlightedIndex(0);
+                              }}
+                              style={{ padding: '0.32rem 0.55rem', fontSize: '0.72rem', backgroundColor: '#f1f5f9', border: '1px solid #cbd5e1', borderRadius: '6px', cursor: 'pointer', fontWeight: 700 }}
                             >
                               ✕
                             </button>
@@ -7533,24 +7624,147 @@ export default function App() {
                           <button
                             type="button"
                             onClick={() => setShowDiagnosisDrawer(false)}
-                            style={{ padding: '0.32rem 0.65rem', fontSize: '0.74rem', backgroundColor: '#0f766e', color: '#ffffff', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: 800 }}
+                            style={{ padding: '0.36rem 0.75rem', fontSize: '0.76rem', backgroundColor: '#0f766e', color: '#ffffff', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: 800 }}
                           >
                             Done
                           </button>
                         </div>
 
-                        {/* Add Custom Diagnosis Input */}
+                        {/* Live Search Suggestion Hint */}
+                        {q && (
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', fontSize: '0.7rem', color: '#0f766e', backgroundColor: '#f0fdfa', padding: '0.28rem 0.55rem', borderRadius: '6px', border: '1px solid #99f6e4' }}>
+                            <span>
+                              {rankedDiagMatches.length > 0
+                                ? <>Use <strong>Arrow keys</strong> + <strong>Enter</strong> to toggle <strong>"{(rankedDiagMatches[safeDiagHighlightIdx] || rankedDiagMatches[0]).text}"</strong> ({rankedDiagMatches.length} match{rankedDiagMatches.length > 1 ? 'es' : ''})</>
+                                : <>No match found — press <strong>Enter</strong> to add <strong>"{diagnosisSearchQuery.trim()}"</strong> to {activeCatObj?.category || 'list'} & check it</>}
+                            </span>
+                            {!hasExactDiagMatch && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const raw = diagnosisSearchQuery.trim();
+                                  if (!raw) return;
+                                  if (activeCatObj) addDiagnosisSubRow(activeCatObj.id, raw);
+                                  addCustomDiagnosis(raw);
+                                  setDiagnosisSearchQuery('');
+                                  setDiagnosisHighlightedIndex(0);
+                                }}
+                                style={{ padding: '0.14rem 0.48rem', fontSize: '0.68rem', fontWeight: 800, backgroundColor: '#0f766e', color: '#ffffff', border: 'none', borderRadius: '4px', cursor: 'pointer', whiteSpace: 'nowrap' }}
+                              >
+                                + Save "{diagnosisSearchQuery.trim()}" to List
+                              </button>
+                            )}
+                          </div>
+                        )}
+
+                        {/* Section Tabs + "+ New Section" */}
+                        {!q && (
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                            <div style={{ display: 'flex', gap: '0.3rem', flexWrap: 'wrap', alignItems: 'center' }}>
+                              {(diagnosisTemplates || []).map(cat => {
+                                const isActive = activeDiagnosisCat === cat.id;
+                                return (
+                                  <button
+                                    key={cat.id}
+                                    type="button"
+                                    onClick={() => {
+                                      setActiveDiagnosisCat(cat.id);
+                                      setDiagnosisHighlightedIndex(0);
+                                    }}
+                                    style={{
+                                      padding: '0.22rem 0.55rem',
+                                      fontSize: '0.7rem',
+                                      fontWeight: isActive ? 800 : 700,
+                                      borderRadius: '14px',
+                                      whiteSpace: 'nowrap',
+                                      cursor: 'pointer',
+                                      border: isActive ? '1.5px solid #0f766e' : '1px solid #cbd5e1',
+                                      backgroundColor: isActive ? '#0f766e' : '#f8fafc',
+                                      color: isActive ? '#ffffff' : '#334155'
+                                    }}
+                                  >
+                                    {cat.icon} {cat.category}
+                                  </button>
+                                );
+                              })}
+                              <button
+                                type="button"
+                                onClick={() => setShowNewDiagSectionInput(prev => !prev)}
+                                style={{
+                                  padding: '0.22rem 0.55rem',
+                                  fontSize: '0.7rem',
+                                  fontWeight: 800,
+                                  borderRadius: '14px',
+                                  whiteSpace: 'nowrap',
+                                  cursor: 'pointer',
+                                  border: '1px dashed #0f766e',
+                                  backgroundColor: '#f0fdfa',
+                                  color: '#0f766e'
+                                }}
+                              >
+                                + New Section
+                              </button>
+                            </div>
+
+                            {/* Inline Create New Section Bar */}
+                            {showNewDiagSectionInput && (
+                              <div style={{ display: 'flex', gap: '0.35rem', alignItems: 'center', padding: '0.35rem', backgroundColor: '#f0fdfa', borderRadius: '6px', border: '1px solid #99f6e4' }}>
+                                <input
+                                  type="text"
+                                  placeholder="Section name (e.g. Epilepsy, De-addiction, Vertigo)..."
+                                  value={newDiagSectionName}
+                                  onChange={e => setNewDiagSectionName(e.target.value)}
+                                  onKeyDown={e => {
+                                    if (e.key === 'Enter') {
+                                      e.preventDefault();
+                                      e.stopPropagation();
+                                      if (newDiagSectionName.trim()) {
+                                        addDiagnosisSection(newDiagSectionName.trim(), '📋');
+                                        setNewDiagSectionName('');
+                                        setShowNewDiagSectionInput(false);
+                                      }
+                                    }
+                                  }}
+                                  style={{ flex: 1, padding: '0.28rem 0.5rem', fontSize: '0.74rem', border: '1px solid #cbd5e1', borderRadius: '5px', outline: 'none' }}
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    if (newDiagSectionName.trim()) {
+                                      addDiagnosisSection(newDiagSectionName.trim(), '📋');
+                                      setNewDiagSectionName('');
+                                      setShowNewDiagSectionInput(false);
+                                    }
+                                  }}
+                                  style={{ padding: '0.28rem 0.55rem', fontSize: '0.72rem', fontWeight: 800, backgroundColor: '#0f766e', color: '#ffffff', border: 'none', borderRadius: '5px', cursor: 'pointer' }}
+                                >
+                                  Create
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        )}
+
+                        {/* Add Diagnosis Directly Under Active Section */}
                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
                           <input
                             type="text"
-                            placeholder="Add your own diagnosis & save to list..."
+                            placeholder={activeCatObj ? `Add diagnosis under "${activeCatObj.category}"...` : 'Add your own diagnosis & save to list...'}
                             value={newCustomDiagnosis}
                             onChange={e => setNewCustomDiagnosis(e.target.value)}
                             onKeyDown={e => {
                               if (e.key === 'Enter') {
                                 e.preventDefault();
                                 e.stopPropagation();
-                                addCustomDiagnosis(newCustomDiagnosis);
+                                const clean = newCustomDiagnosis.trim();
+                                if (!clean) return;
+                                if (activeCatObj) {
+                                  addDiagnosisSubRow(activeCatObj.id, clean);
+                                  if (!isDiagnosisChecked(clean)) toggleDiagnosis(clean);
+                                  setNewCustomDiagnosis('');
+                                } else {
+                                  addCustomDiagnosis(clean);
+                                }
                               }
                             }}
                             style={{
@@ -7565,7 +7779,17 @@ export default function App() {
                           />
                           <button
                             type="button"
-                            onClick={() => addCustomDiagnosis(newCustomDiagnosis)}
+                            onClick={() => {
+                              const clean = newCustomDiagnosis.trim();
+                              if (!clean) return;
+                              if (activeCatObj) {
+                                addDiagnosisSubRow(activeCatObj.id, clean);
+                                if (!isDiagnosisChecked(clean)) toggleDiagnosis(clean);
+                                setNewCustomDiagnosis('');
+                              } else {
+                                addCustomDiagnosis(clean);
+                              }
+                            }}
                             disabled={!newCustomDiagnosis.trim()}
                             style={{
                               padding: '0.3rem 0.6rem',
@@ -7579,137 +7803,136 @@ export default function App() {
                               whiteSpace: 'nowrap'
                             }}
                           >
-                            + Add & Save
+                            + Add & Check
                           </button>
+                          {!q && activeCatObj && (diagnosisTemplates || []).length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() => deleteDiagnosisSection(activeCatObj.id)}
+                              title={`Delete "${activeCatObj.category}" section`}
+                              style={{ padding: '0.28rem 0.45rem', fontSize: '0.72rem', backgroundColor: '#fff1f2', color: '#be123c', border: '1px solid #fecdd3', borderRadius: '6px', cursor: 'pointer', fontWeight: 700 }}
+                            >
+                              🗑️
+                            </button>
+                          )}
                         </div>
 
-                        {/* Category Tabs */}
-                        {!q && (
-                          <div style={{ display: 'flex', gap: '0.3rem', overflowX: 'auto', paddingBottom: '0.2rem' }}>
-                            <button
-                              type="button"
-                              onClick={() => setActiveDiagnosisCat('az')}
-                              style={{
-                                padding: '0.22rem 0.55rem',
-                                fontSize: '0.7rem',
-                                fontWeight: 800,
-                                borderRadius: '14px',
-                                whiteSpace: 'nowrap',
-                                cursor: 'pointer',
-                                border: activeDiagnosisCat === 'az' ? '1.5px solid #0f766e' : '1px solid #cbd5e1',
-                                backgroundColor: activeDiagnosisCat === 'az' ? '#0f766e' : '#f8fafc',
-                                color: activeDiagnosisCat === 'az' ? '#ffffff' : '#334155'
-                              }}
-                            >
-                              🔤 A–Z ({allAzDiagnoses.length})
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setActiveDiagnosisCat('history')}
-                              style={{
-                                padding: '0.22rem 0.55rem',
-                                fontSize: '0.7rem',
-                                fontWeight: 800,
-                                borderRadius: '14px',
-                                whiteSpace: 'nowrap',
-                                cursor: 'pointer',
-                                border: activeDiagnosisCat === 'history' ? '1.5px solid #0f766e' : '1px solid #cbd5e1',
-                                backgroundColor: activeDiagnosisCat === 'history' ? '#0f766e' : '#f8fafc',
-                                color: activeDiagnosisCat === 'history' ? '#ffffff' : '#334155'
-                              }}
-                            >
-                              ⭐ Top Used ({historicalDiagnoses.length})
-                            </button>
-                            {DEFAULT_DIAGNOSIS_TEMPLATES.map(cat => (
-                              <button
-                                key={cat.id}
-                                type="button"
-                                onClick={() => setActiveDiagnosisCat(cat.id)}
-                                style={{
-                                  padding: '0.22rem 0.55rem',
-                                  fontSize: '0.7rem',
-                                  fontWeight: 700,
-                                  borderRadius: '14px',
-                                  whiteSpace: 'nowrap',
-                                  cursor: 'pointer',
-                                  border: activeDiagnosisCat === cat.id ? '1.5px solid #0f766e' : '1px solid #cbd5e1',
-                                  backgroundColor: activeDiagnosisCat === cat.id ? '#0f766e' : '#f8fafc',
-                                  color: activeDiagnosisCat === cat.id ? '#ffffff' : '#334155'
-                                }}
-                              >
-                                {cat.icon} {cat.category}
-                              </button>
-                            ))}
-                          </div>
-                        )}
-
-                        {/* A-Z Alphabet Filter Bar */}
-                        {!q && activeDiagnosisCat === 'az' && (
-                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.2rem', padding: '0.25rem 0.35rem', backgroundColor: '#f8fafc', borderRadius: '6px', border: '1px solid #e2e8f0' }}>
-                            <button
-                              type="button"
-                              onClick={() => setDiagnosisLetterFilter('ALL')}
-                              style={{
-                                padding: '0.1rem 0.4rem',
-                                fontSize: '0.66rem',
-                                fontWeight: 800,
-                                borderRadius: '4px',
-                                border: 'none',
-                                cursor: 'pointer',
-                                backgroundColor: diagnosisLetterFilter === 'ALL' ? '#0f766e' : 'transparent',
-                                color: diagnosisLetterFilter === 'ALL' ? '#ffffff' : '#475569'
-                              }}
-                            >
-                              All
-                            </button>
-                            {availableDiagLetters.map(letter => (
-                              <button
-                                key={letter}
-                                type="button"
-                                onClick={() => setDiagnosisLetterFilter(letter)}
-                                style={{
-                                  padding: '0.1rem 0.34rem',
-                                  fontSize: '0.66rem',
-                                  fontWeight: 800,
-                                  borderRadius: '4px',
-                                  border: 'none',
-                                  cursor: 'pointer',
-                                  backgroundColor: diagnosisLetterFilter === letter ? '#0f766e' : 'transparent',
-                                  color: diagnosisLetterFilter === letter ? '#ffffff' : '#334155'
-                                }}
-                              >
-                                {letter}
-                              </button>
-                            ))}
-                          </div>
-                        )}
-
-                        {/* Click-to-Add Chips Area */}
-                        <div style={{ maxHeight: '210px', overflowY: 'auto', display: 'flex', flexWrap: 'wrap', gap: '0.35rem', alignContent: 'flex-start', paddingRight: '0.2rem' }}>
-                          {(q || activeDiagnosisCat === 'az') && filteredAzDiag.map(item => {
+                        {/* Checkable Diagnoses Area (Professional 3-Column Horizontal Grid) */}
+                        <div ref={diagnosisGridRef} style={{ maxHeight: '300px', overflowY: 'auto', display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '0.38rem', alignContent: 'start', padding: '0.15rem 0.2rem 0.15rem 0.15rem' }}>
+                          {!q && activeSectionDiags.length === 0 && (
+                            <div style={{ gridColumn: '1 / -1', fontSize: '0.76rem', color: '#64748b', padding: '0.85rem', textAlign: 'center', backgroundColor: '#f8fafc', borderRadius: '6px', border: '1px dashed #cbd5e1' }}>
+                              No diagnoses in "{activeCatObj?.category}" yet. Add one above!
+                            </div>
+                          )}
+                          {!q && activeSectionDiags.map((item, i) => {
                             const checked = isDiagnosisChecked(item.text);
+                            const isHighlighted = safeDiagHighlightIdx === i;
                             return (
-                              <div key={`az-diag-${item.text}`} style={{ display: 'inline-flex', alignItems: 'center' }}>
+                              <div
+                                key={`sec-diag-${activeCatObj?.id}-${item.text}-${i}`}
+                                onMouseEnter={() => setDiagnosisHighlightedIndex(i)}
+                                style={{ display: 'flex', alignItems: 'stretch', minWidth: 0 }}
+                              >
                                 <button
                                   type="button"
                                   onClick={() => toggleDiagnosis(item.text)}
+                                  title={item.text}
                                   style={{
-                                    fontSize: '0.73rem',
-                                    padding: '0.22rem 0.52rem',
-                                    borderRadius: item.isCustom ? '6px 0 0 6px' : '6px',
+                                    flex: 1,
+                                    minWidth: 0,
+                                    textAlign: 'left',
+                                    fontSize: '0.74rem',
+                                    padding: '0.34rem 0.5rem',
+                                    borderRadius: item.isTemplate ? '6px 0 0 6px' : '6px',
                                     cursor: 'pointer',
                                     fontWeight: checked ? 800 : 600,
-                                    backgroundColor: checked ? '#0f766e' : (item.isCustom ? '#f0fdfa' : '#f8fafc'),
+                                    backgroundColor: checked ? '#0f766e' : (isHighlighted ? '#ecfdf5' : '#f8fafc'),
                                     color: checked ? '#ffffff' : '#0f172a',
-                                    border: checked ? '1.5px solid #0f766e' : (item.isCustom ? '1px solid #5eead4' : '1px solid #cbd5e1'),
-                                    display: 'inline-flex',
+                                    border: checked ? '1.5px solid #0f766e' : (isHighlighted ? '2px solid #0f766e' : '1px solid #cbd5e1'),
+                                    boxShadow: isHighlighted && !checked ? '0 0 0 2px rgba(15,118,110,0.16)' : 'none',
+                                    display: 'flex',
                                     alignItems: 'center',
+                                    justifyContent: 'space-between',
                                     gap: '0.3rem'
                                   }}
                                 >
-                                  <span>{checked ? '✓' : '+'} {item.text}</span>
+                                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', minWidth: 0 }}>
+                                    <span style={{ fontSize: '0.85rem', lineHeight: 1, flexShrink: 0 }}>{checked ? '☑' : '☐'}</span>
+                                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.text}</span>
+                                  </span>
                                   {item.count > 0 && (
-                                    <span style={{ fontSize: '0.62rem', opacity: checked ? 0.9 : 0.65, backgroundColor: checked ? 'rgba(255,255,255,0.2)' : '#e2e8f0', padding: '0.02rem 0.3rem', borderRadius: '8px' }}>
+                                    <span style={{ fontSize: '0.62rem', opacity: checked ? 0.9 : 0.7, backgroundColor: checked ? 'rgba(255,255,255,0.2)' : '#e2e8f0', padding: '0.04rem 0.3rem', borderRadius: '8px', flexShrink: 0 }}>
+                                      {item.count}×
+                                    </span>
+                                  )}
+                                </button>
+                                {item.isTemplate && (
+                                  <button
+                                    type="button"
+                                    onClick={() => deleteDiagnosisSubRow(activeCatObj.id, item.text)}
+                                    title={`Remove "${item.text}" from ${activeCatObj.category}`}
+                                    style={{
+                                      fontSize: '0.74rem',
+                                      padding: '0.34rem 0.42rem',
+                                      borderRadius: '0 6px 6px 0',
+                                      border: '1px solid #cbd5e1',
+                                      borderLeft: 'none',
+                                      backgroundColor: '#fff1f2',
+                                      color: '#be123c',
+                                      cursor: 'pointer',
+                                      fontWeight: 800,
+                                      flexShrink: 0
+                                    }}
+                                  >
+                                    ×
+                                  </button>
+                                )}
+                              </div>
+                            );
+                          })}
+
+                          {q && rankedDiagMatches.map((item, idx) => {
+                            const checked = isDiagnosisChecked(item.text);
+                            const isHighlighted = idx === safeDiagHighlightIdx;
+                            return (
+                              <div
+                                key={`search-diag-${item.text}`}
+                                onMouseEnter={() => setDiagnosisHighlightedIndex(idx)}
+                                style={{ display: 'flex', alignItems: 'stretch', minWidth: 0 }}
+                              >
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    toggleDiagnosis(item.text);
+                                    setDiagnosisSearchQuery('');
+                                    setDiagnosisHighlightedIndex(0);
+                                  }}
+                                  title={item.text}
+                                  style={{
+                                    flex: 1,
+                                    minWidth: 0,
+                                    textAlign: 'left',
+                                    fontSize: '0.74rem',
+                                    padding: '0.34rem 0.5rem',
+                                    borderRadius: item.isCustom ? '6px 0 0 6px' : '6px',
+                                    cursor: 'pointer',
+                                    fontWeight: checked ? 800 : 600,
+                                    backgroundColor: checked ? '#0f766e' : (isHighlighted ? '#ecfdf5' : '#f8fafc'),
+                                    color: checked ? '#ffffff' : '#0f172a',
+                                    border: checked ? '1.5px solid #0f766e' : (isHighlighted ? '2px solid #0f766e' : '1px solid #cbd5e1'),
+                                    boxShadow: isHighlighted && !checked ? '0 0 0 2px rgba(15,118,110,0.16)' : 'none',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'space-between',
+                                    gap: '0.3rem'
+                                  }}
+                                >
+                                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', minWidth: 0 }}>
+                                    <span style={{ fontSize: '0.85rem', lineHeight: 1, flexShrink: 0 }}>{checked ? '☑' : '☐'}</span>
+                                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.text}</span>
+                                  </span>
+                                  {item.count > 0 && (
+                                    <span style={{ fontSize: '0.62rem', opacity: checked ? 0.9 : 0.7, backgroundColor: checked ? 'rgba(255,255,255,0.2)' : '#e2e8f0', padding: '0.04rem 0.3rem', borderRadius: '8px', flexShrink: 0 }}>
                                       {item.count}×
                                     </span>
                                   )}
@@ -7720,15 +7943,16 @@ export default function App() {
                                     onClick={() => removeCustomDiagnosis(item.text)}
                                     title="Remove custom diagnosis"
                                     style={{
-                                      fontSize: '0.68rem',
-                                      padding: '0.22rem 0.35rem',
+                                      fontSize: '0.74rem',
+                                      padding: '0.34rem 0.42rem',
                                       borderRadius: '0 6px 6px 0',
                                       border: '1px solid #5eead4',
                                       borderLeft: 'none',
                                       backgroundColor: '#fff1f2',
                                       color: '#be123c',
                                       cursor: 'pointer',
-                                      fontWeight: 800
+                                      fontWeight: 800,
+                                      flexShrink: 0
                                     }}
                                   >
                                     ×
@@ -7738,65 +7962,15 @@ export default function App() {
                             );
                           })}
 
-                          {!q && activeDiagnosisCat === 'history' && filteredHistDiag.map(item => {
-                            const checked = isDiagnosisChecked(item.text);
-                            return (
-                              <button
-                                key={`hist-diag-${item.text}`}
-                                type="button"
-                                onClick={() => toggleDiagnosis(item.text)}
-                                style={{
-                                  fontSize: '0.73rem',
-                                  padding: '0.22rem 0.52rem',
-                                  borderRadius: '6px',
-                                  cursor: 'pointer',
-                                  fontWeight: checked ? 800 : 600,
-                                  backgroundColor: checked ? '#0f766e' : '#f8fafc',
-                                  color: checked ? '#ffffff' : '#0f172a',
-                                  border: checked ? '1.5px solid #0f766e' : '1px solid #cbd5e1',
-                                  display: 'inline-flex',
-                                  alignItems: 'center',
-                                  gap: '0.3rem'
-                                }}
-                              >
-                                <span>{checked ? '✓' : '+'} {item.text}</span>
-                                <span style={{ fontSize: '0.62rem', opacity: checked ? 0.9 : 0.65, backgroundColor: checked ? 'rgba(255,255,255,0.2)' : '#e2e8f0', padding: '0.02rem 0.3rem', borderRadius: '8px' }}>
-                                  {item.count}×
-                                </span>
-                              </button>
-                            );
-                          })}
-
-                          {!q && activeDiagnosisCat !== 'history' && activeDiagnosisCat !== 'az' && filteredCatDiag.map((item, i) => {
-                            const checked = isDiagnosisChecked(item.text);
-                            return (
-                              <button
-                                key={`tpl-diag-${item.text}-${i}`}
-                                type="button"
-                                onClick={() => toggleDiagnosis(item.text)}
-                                style={{
-                                  fontSize: '0.73rem',
-                                  padding: '0.22rem 0.52rem',
-                                  borderRadius: '6px',
-                                  cursor: 'pointer',
-                                  fontWeight: checked ? 800 : 600,
-                                  backgroundColor: checked ? '#0f766e' : '#ffffff',
-                                  color: checked ? '#ffffff' : '#1e293b',
-                                  border: checked ? '1.5px solid #0f766e' : '1px solid #cbd5e1'
-                                }}
-                              >
-                                {checked ? '✓' : '+'} {item.text}
-                              </button>
-                            );
-                          })}
-
-                          {q && filteredAzDiag.length === 0 && (
-                            <div style={{ fontSize: '0.75rem', color: '#64748b', padding: '0.5rem', width: '100%', textAlign: 'center' }}>
+                          {q && rankedDiagMatches.length === 0 && (
+                            <div style={{ gridColumn: '1 / -1', fontSize: '0.76rem', color: '#64748b', padding: '0.75rem', textAlign: 'center', backgroundColor: '#f8fafc', borderRadius: '6px', border: '1px dashed #cbd5e1' }}>
                               No matches for "{diagnosisSearchQuery}".{' '}
                               <button
                                 type="button"
                                 onClick={() => {
-                                  addCustomDiagnosis(diagnosisSearchQuery);
+                                  const raw = diagnosisSearchQuery.trim();
+                                  if (activeCatObj) addDiagnosisSubRow(activeCatObj.id, raw);
+                                  addCustomDiagnosis(raw);
                                   setDiagnosisSearchQuery('');
                                 }}
                                 style={{ color: '#0f766e', fontWeight: 800, background: 'none', border: 'none', cursor: 'pointer', textDecoration: 'underline' }}
