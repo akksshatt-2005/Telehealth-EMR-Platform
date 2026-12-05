@@ -4,7 +4,7 @@ import ReceptionDeskView from './components/ReceptionDeskView';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5001';
 const API_BASE_URL = `${API_URL}/api/v1`;
-X$
+
 const getLocalDateStr = (d = new Date()) => {
   const yr = d.getFullYear();
   const mo = String(d.getMonth() + 1).padStart(2, '0');
