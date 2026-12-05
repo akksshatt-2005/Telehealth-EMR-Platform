@@ -1668,7 +1668,16 @@ export default function App() {
   const symptomCardRef = useRef(null);
   const diagnosisCardRef = useRef(null);
   const symptomSearchInputRef = useRef(null);
+  const symptomGridRef = useRef(null);
   const diagnosisSearchInputRef = useRef(null);
+
+  useEffect(() => {
+    if (!showSymptomDrawer || !symptomGridRef.current) return;
+    const itemEl = symptomGridRef.current.children[symptomHighlightedIndex];
+    if (itemEl && typeof itemEl.scrollIntoView === 'function') {
+      itemEl.scrollIntoView({ block: 'nearest' });
+    }
+  }, [symptomHighlightedIndex, showSymptomDrawer, symptomSearchQuery, activeSymptomCat]);
 
   // Extract frequency-ranked complaints & diagnoses from all saved patient records (offlineRxList)
   const historicalComplaints = useMemo(() => {
@@ -6914,6 +6923,10 @@ export default function App() {
                           })
                       : [];
                     const hasExactSearchMatch = q && allAzComplaints.some(item => item.text.toLowerCase() === q);
+                    const visibleGridItems = q ? rankedSearchMatches : activeSectionItems;
+                    const safeHighlightIdx = visibleGridItems.length > 0
+                      ? Math.min(symptomHighlightedIndex, visibleGridItems.length - 1)
+                      : 0;
 
                     return (
                       <div
@@ -6940,24 +6953,51 @@ export default function App() {
                             <input
                               ref={symptomSearchInputRef}
                               type="text"
-                              placeholder={`Search ${allAzComplaints.length} symptoms (e.g. type "ins" -> Enter to check, or type new to auto-add)...`}
+                              placeholder={`Search ${allAzComplaints.length} symptoms (use Arrow keys + Enter to select, or type new to auto-add)...`}
                               value={symptomSearchQuery}
-                              onChange={e => setSymptomSearchQuery(e.target.value)}
+                              onChange={e => {
+                                setSymptomSearchQuery(e.target.value);
+                                setSymptomHighlightedIndex(0);
+                              }}
                               onKeyDown={e => {
-                                if (e.key === 'Enter') {
+                                const len = visibleGridItems.length;
+                                if (e.key === 'ArrowRight' && len > 0) {
+                                  e.preventDefault();
+                                  setSymptomHighlightedIndex(prev => (prev + 1) % len);
+                                } else if (e.key === 'ArrowLeft' && len > 0) {
+                                  e.preventDefault();
+                                  setSymptomHighlightedIndex(prev => (prev - 1 + len) % len);
+                                } else if (e.key === 'ArrowDown' && len > 0) {
+                                  e.preventDefault();
+                                  setSymptomHighlightedIndex(prev => (prev + 3 < len ? prev + 3 : prev % 3 < len ? prev % 3 : 0));
+                                } else if (e.key === 'ArrowUp' && len > 0) {
+                                  e.preventDefault();
+                                  setSymptomHighlightedIndex(prev => {
+                                    if (prev - 3 >= 0) return prev - 3;
+                                    const col = prev % 3;
+                                    const lastRowIdx = Math.floor((len - 1 - col) / 3) * 3 + col;
+                                    return lastRowIdx >= 0 && lastRowIdx < len ? lastRowIdx : len - 1;
+                                  });
+                                } else if (e.key === 'Enter') {
                                   e.preventDefault();
                                   e.stopPropagation();
                                   const raw = symptomSearchQuery.trim();
-                                  if (!raw) return;
-                                  if (rankedSearchMatches.length > 0) {
-                                    toggleSymptom(rankedSearchMatches[0].text);
-                                    setSymptomSearchQuery('');
-                                  } else {
+                                  if (len > 0) {
+                                    const target = visibleGridItems[safeHighlightIdx] || visibleGridItems[0];
+                                    if (target) {
+                                      toggleSymptom(target.text);
+                                      if (q) {
+                                        setSymptomSearchQuery('');
+                                        setSymptomHighlightedIndex(0);
+                                      }
+                                    }
+                                  } else if (raw) {
                                     if (activeCatObj) {
                                       addSymptomSubRow(activeCatObj.id, raw);
                                     }
                                     addCustomComplaint(raw);
                                     setSymptomSearchQuery('');
+                                    setSymptomHighlightedIndex(0);
                                   }
                                 }
                               }}
@@ -6974,7 +7014,10 @@ export default function App() {
                           {symptomSearchQuery && (
                             <button
                               type="button"
-                              onClick={() => setSymptomSearchQuery('')}
+                              onClick={() => {
+                                setSymptomSearchQuery('');
+                                setSymptomHighlightedIndex(0);
+                              }}
                               style={{ padding: '0.32rem 0.55rem', fontSize: '0.72rem', backgroundColor: '#f1f5f9', border: '1px solid #cbd5e1', borderRadius: '6px', cursor: 'pointer', fontWeight: 700 }}
                             >
                               ✕
@@ -6994,7 +7037,7 @@ export default function App() {
                           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', fontSize: '0.7rem', color: '#0f766e', backgroundColor: '#f0fdfa', padding: '0.28rem 0.55rem', borderRadius: '6px', border: '1px solid #99f6e4' }}>
                             <span>
                               {rankedSearchMatches.length > 0
-                                ? <>Press <strong>Enter</strong> to toggle <strong>"{rankedSearchMatches[0].text}"</strong> ({rankedSearchMatches.length} match{rankedSearchMatches.length > 1 ? 'es' : ''})</>
+                                ? <>Use <strong>Arrow keys</strong> + <strong>Enter</strong> to toggle <strong>"{(rankedSearchMatches[safeHighlightIdx] || rankedSearchMatches[0]).text}"</strong> ({rankedSearchMatches.length} match{rankedSearchMatches.length > 1 ? 'es' : ''})</>
                                 : <>No match found — press <strong>Enter</strong> to add <strong>"{symptomSearchQuery.trim()}"</strong> to {activeCatObj?.category || 'list'} & check it</>}
                             </span>
                             {!hasExactSearchMatch && (
@@ -7177,7 +7220,7 @@ export default function App() {
                         </div>
 
                         {/* Checkable Symptoms Area (Professional 3-Column Horizontal Grid) */}
-                        <div style={{ maxHeight: '300px', overflowY: 'auto', display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '0.38rem', alignContent: 'start', paddingRight: '0.2rem' }}>
+                        <div ref={symptomGridRef} style={{ maxHeight: '300px', overflowY: 'auto', display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '0.38rem', alignContent: 'start', padding: '0.15rem 0.2rem 0.15rem 0.15rem' }}>
                           {!q && activeSectionItems.length === 0 && (
                             <div style={{ gridColumn: '1 / -1', fontSize: '0.76rem', color: '#64748b', padding: '0.85rem', textAlign: 'center', backgroundColor: '#f8fafc', borderRadius: '6px', border: '1px dashed #cbd5e1' }}>
                               No symptoms in "{activeCatObj?.category}" yet. Add one above!
@@ -7185,8 +7228,13 @@ export default function App() {
                           )}
                           {!q && activeSectionItems.map((item, i) => {
                             const checked = isSymptomChecked(item.text);
+                            const isHighlighted = safeHighlightIdx === i;
                             return (
-                              <div key={`sec-${activeCatObj?.id}-${item.text}-${i}`} style={{ display: 'flex', alignItems: 'stretch', minWidth: 0 }}>
+                              <div
+                                key={`sec-${activeCatObj?.id}-${item.text}-${i}`}
+                                onMouseEnter={() => setSymptomHighlightedIndex(i)}
+                                style={{ display: 'flex', alignItems: 'stretch', minWidth: 0 }}
+                              >
                                 <button
                                   type="button"
                                   onClick={() => toggleSymptom(item.text)}
@@ -7200,9 +7248,10 @@ export default function App() {
                                     borderRadius: item.isTemplate ? '6px 0 0 6px' : '6px',
                                     cursor: 'pointer',
                                     fontWeight: checked ? 800 : 600,
-                                    backgroundColor: checked ? '#0f766e' : '#f8fafc',
+                                    backgroundColor: checked ? '#0f766e' : (isHighlighted ? '#ecfdf5' : '#f8fafc'),
                                     color: checked ? '#ffffff' : '#0f172a',
-                                    border: checked ? '1.5px solid #0f766e' : '1px solid #cbd5e1',
+                                    border: checked ? '1.5px solid #0f766e' : (isHighlighted ? '2px solid #0f766e' : '1px solid #cbd5e1'),
+                                    boxShadow: isHighlighted && !checked ? '0 0 0 2px rgba(15,118,110,0.16)' : 'none',
                                     display: 'flex',
                                     alignItems: 'center',
                                     justifyContent: 'space-between',
@@ -7246,14 +7295,19 @@ export default function App() {
 
                           {q && rankedSearchMatches.map((item, idx) => {
                             const checked = isSymptomChecked(item.text);
-                            const isTopHit = idx === 0;
+                            const isHighlighted = idx === safeHighlightIdx;
                             return (
-                              <div key={`search-${item.text}`} style={{ display: 'flex', alignItems: 'stretch', minWidth: 0 }}>
+                              <div
+                                key={`search-${item.text}`}
+                                onMouseEnter={() => setSymptomHighlightedIndex(idx)}
+                                style={{ display: 'flex', alignItems: 'stretch', minWidth: 0 }}
+                              >
                                 <button
                                   type="button"
                                   onClick={() => {
                                     toggleSymptom(item.text);
                                     setSymptomSearchQuery('');
+                                    setSymptomHighlightedIndex(0);
                                   }}
                                   title={item.text}
                                   style={{
@@ -7265,9 +7319,10 @@ export default function App() {
                                     borderRadius: item.isCustom ? '6px 0 0 6px' : '6px',
                                     cursor: 'pointer',
                                     fontWeight: checked ? 800 : 600,
-                                    backgroundColor: checked ? '#0f766e' : (isTopHit ? '#ecfdf5' : '#f8fafc'),
+                                    backgroundColor: checked ? '#0f766e' : (isHighlighted ? '#ecfdf5' : '#f8fafc'),
                                     color: checked ? '#ffffff' : '#0f172a',
-                                    border: checked ? '1.5px solid #0f766e' : (isTopHit ? '1.5px solid #14b8a6' : '1px solid #cbd5e1'),
+                                    border: checked ? '1.5px solid #0f766e' : (isHighlighted ? '2px solid #0f766e' : '1px solid #cbd5e1'),
+                                    boxShadow: isHighlighted && !checked ? '0 0 0 2px rgba(15,118,110,0.16)' : 'none',
                                     display: 'flex',
                                     alignItems: 'center',
                                     justifyContent: 'space-between',
