@@ -1559,6 +1559,7 @@ export default function App() {
   const addDiagnosisSubRow = (categoryId, diagText) => {
     if (!diagText || !diagText.trim()) return;
     const cleanText = diagText.trim();
+    unhideDiagnosisItem(cleanText);
     const updated = diagnosisTemplates.map(cat => {
       if (cat.id === categoryId) {
         if ((cat.diagnoses || []).some(d => d.toLowerCase() === cleanText.toLowerCase())) return cat;
@@ -1596,9 +1597,76 @@ export default function App() {
     return [];
   });
 
+  const [hiddenComplaints, setHiddenComplaints] = useState(() => {
+    try {
+      const saved = localStorage.getItem('doctor_hidden_complaints_v1');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed.map(x => String(x).toLowerCase());
+      }
+    } catch (e) { }
+    return [];
+  });
+
+  const [hiddenDiagnoses, setHiddenDiagnoses] = useState(() => {
+    try {
+      const saved = localStorage.getItem('doctor_hidden_diagnoses_v1');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed.map(x => String(x).toLowerCase());
+      }
+    } catch (e) { }
+    return [];
+  });
+
+  const hideComplaintItem = (textToHide) => {
+    const key = (textToHide || '').trim().toLowerCase();
+    if (!key) return;
+    setHiddenComplaints(prev => {
+      if (prev.includes(key)) return prev;
+      const next = [...prev, key];
+      try { localStorage.setItem('doctor_hidden_complaints_v1', JSON.stringify(next)); } catch (e) { }
+      return next;
+    });
+  };
+
+  const unhideComplaintItem = (textToShow) => {
+    const key = (textToShow || '').trim().toLowerCase();
+    if (!key) return;
+    setHiddenComplaints(prev => {
+      if (!prev.includes(key)) return prev;
+      const next = prev.filter(item => item !== key);
+      try { localStorage.setItem('doctor_hidden_complaints_v1', JSON.stringify(next)); } catch (e) { }
+      return next;
+    });
+  };
+
+  const hideDiagnosisItem = (textToHide) => {
+    const key = (textToHide || '').trim().toLowerCase();
+    if (!key) return;
+    setHiddenDiagnoses(prev => {
+      if (prev.includes(key)) return prev;
+      const next = [...prev, key];
+      try { localStorage.setItem('doctor_hidden_diagnoses_v1', JSON.stringify(next)); } catch (e) { }
+      return next;
+    });
+  };
+
+  const unhideDiagnosisItem = (textToShow) => {
+    const key = (textToShow || '').trim().toLowerCase();
+    if (!key) return;
+    setHiddenDiagnoses(prev => {
+      if (!prev.includes(key)) return prev;
+      const next = prev.filter(item => item !== key);
+      try { localStorage.setItem('doctor_hidden_diagnoses_v1', JSON.stringify(next)); } catch (e) { }
+      return next;
+    });
+  };
+
   const addCustomComplaint = (rawText) => {
     const clean = (rawText || '').trim();
     if (!clean) return;
+    unhideComplaintItem(clean);
     setCustomComplaints(prev => {
       if (prev.some(item => item.toLowerCase() === clean.toLowerCase())) return prev;
       const next = [...prev, clean].sort((a, b) => a.localeCompare(b));
@@ -1622,6 +1690,7 @@ export default function App() {
   const addCustomDiagnosis = (rawText) => {
     const clean = (rawText || '').trim();
     if (!clean) return;
+    unhideDiagnosisItem(clean);
     setCustomDiagnoses(prev => {
       if (prev.some(item => item.toLowerCase() === clean.toLowerCase())) return prev;
       const next = [...prev, clean].sort((a, b) => a.localeCompare(b));
@@ -1966,6 +2035,7 @@ export default function App() {
   const addSymptomSubRow = (categoryId, symptomText) => {
     if (!symptomText || !symptomText.trim()) return;
     const cleanText = symptomText.trim();
+    unhideComplaintItem(cleanText);
     const updated = symptomTemplates.map(cat => {
       if (cat.id === categoryId) {
         if (cat.symptoms.includes(cleanText)) return cat;
@@ -6890,12 +6960,15 @@ export default function App() {
                     );
 
                     // Combined deduplicated A-Z list (custom + history + templates)
+                    const hiddenSet = new Set(hiddenComplaints);
                     const azMap = new Map();
                     customComplaints.forEach(c => {
-                      azMap.set(c.toLowerCase(), { text: c, isCustom: true, count: 0 });
+                      const key = c.toLowerCase();
+                      if (!hiddenSet.has(key)) azMap.set(key, { text: c, isCustom: true, count: 0 });
                     });
                     historicalComplaints.forEach(h => {
                       const key = h.text.toLowerCase();
+                      if (hiddenSet.has(key)) return;
                       if (!azMap.has(key)) {
                         azMap.set(key, { text: h.text, isCustom: false, count: h.count });
                       } else {
@@ -6904,6 +6977,7 @@ export default function App() {
                     });
                     allTemplateItems.forEach(t => {
                       const key = t.text.toLowerCase();
+                      if (hiddenSet.has(key)) return;
                       if (!azMap.has(key)) {
                         azMap.set(key, { text: t.text, isCustom: false, count: 0 });
                       }
@@ -6923,10 +6997,12 @@ export default function App() {
                     // Merge section template symptoms with analyzed symptoms from 240+ patient records
                     const sectionMap = new Map();
                     (activeCatObj?.symptoms || []).forEach(s => {
-                      sectionMap.set(s.toLowerCase(), { text: s, count: 0, isTemplate: true });
+                      const key = s.toLowerCase();
+                      if (!hiddenSet.has(key)) sectionMap.set(key, { text: s, count: 0, isTemplate: true });
                     });
                     (analyzedSectionSymptoms[activeCatObj?.id] || []).forEach(item => {
                       const key = item.text.toLowerCase();
+                      if (hiddenSet.has(key)) return;
                       if (sectionMap.has(key)) {
                         sectionMap.get(key).count = item.count;
                       } else {
@@ -7269,7 +7345,7 @@ export default function App() {
                                     textAlign: 'left',
                                     fontSize: '0.74rem',
                                     padding: '0.34rem 0.5rem',
-                                    borderRadius: item.isTemplate ? '6px 0 0 6px' : '6px',
+                                    borderRadius: '6px 0 0 6px',
                                     cursor: 'pointer',
                                     fontWeight: checked ? 800 : 600,
                                     backgroundColor: checked ? '#0f766e' : (isHighlighted ? '#ecfdf5' : '#f8fafc'),
@@ -7292,27 +7368,28 @@ export default function App() {
                                     </span>
                                   )}
                                 </button>
-                                {item.isTemplate && (
-                                  <button
-                                    type="button"
-                                    onClick={() => deleteSymptomSubRow(activeCatObj.id, item.text)}
-                                    title={`Remove "${item.text}" from ${activeCatObj.category}`}
-                                    style={{
-                                      fontSize: '0.74rem',
-                                      padding: '0.34rem 0.42rem',
-                                      borderRadius: '0 6px 6px 0',
-                                      border: '1px solid #cbd5e1',
-                                      borderLeft: 'none',
-                                      backgroundColor: '#fff1f2',
-                                      color: '#be123c',
-                                      cursor: 'pointer',
-                                      fontWeight: 800,
-                                      flexShrink: 0
-                                    }}
-                                  >
-                                    ×
-                                  </button>
-                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    if (item.isTemplate) deleteSymptomSubRow(activeCatObj.id, item.text);
+                                    if (!item.isTemplate || item.count > 0) hideComplaintItem(item.text);
+                                  }}
+                                  title={item.isTemplate ? `Remove "${item.text}" from ${activeCatObj.category}` : `Hide "${item.text}" from list`}
+                                  style={{
+                                    fontSize: '0.74rem',
+                                    padding: '0.34rem 0.42rem',
+                                    borderRadius: '0 6px 6px 0',
+                                    border: '1px solid #cbd5e1',
+                                    borderLeft: 'none',
+                                    backgroundColor: '#fff1f2',
+                                    color: '#be123c',
+                                    cursor: 'pointer',
+                                    fontWeight: 800,
+                                    flexShrink: 0
+                                  }}
+                                >
+                                  ×
+                                </button>
                               </div>
                             );
                           })}
@@ -7340,7 +7417,7 @@ export default function App() {
                                     textAlign: 'left',
                                     fontSize: '0.74rem',
                                     padding: '0.34rem 0.5rem',
-                                    borderRadius: item.isCustom ? '6px 0 0 6px' : '6px',
+                                    borderRadius: '6px 0 0 6px',
                                     cursor: 'pointer',
                                     fontWeight: checked ? 800 : 600,
                                     backgroundColor: checked ? '#0f766e' : (isHighlighted ? '#ecfdf5' : '#f8fafc'),
@@ -7363,27 +7440,28 @@ export default function App() {
                                     </span>
                                   )}
                                 </button>
-                                {item.isCustom && (
-                                  <button
-                                    type="button"
-                                    onClick={() => removeCustomComplaint(item.text)}
-                                    title="Remove custom complaint"
-                                    style={{
-                                      fontSize: '0.74rem',
-                                      padding: '0.34rem 0.42rem',
-                                      borderRadius: '0 6px 6px 0',
-                                      border: '1px solid #5eead4',
-                                      borderLeft: 'none',
-                                      backgroundColor: '#fff1f2',
-                                      color: '#be123c',
-                                      cursor: 'pointer',
-                                      fontWeight: 800,
-                                      flexShrink: 0
-                                    }}
-                                  >
-                                    ×
-                                  </button>
-                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    if (item.isCustom) removeCustomComplaint(item.text);
+                                    hideComplaintItem(item.text);
+                                  }}
+                                  title={item.isCustom ? 'Remove custom complaint' : `Hide "${item.text}" from list`}
+                                  style={{
+                                    fontSize: '0.74rem',
+                                    padding: '0.34rem 0.42rem',
+                                    borderRadius: '0 6px 6px 0',
+                                    border: '1px solid #cbd5e1',
+                                    borderLeft: 'none',
+                                    backgroundColor: '#fff1f2',
+                                    color: '#be123c',
+                                    cursor: 'pointer',
+                                    fontWeight: 800,
+                                    flexShrink: 0
+                                  }}
+                                >
+                                  ×
+                                </button>
                               </div>
                             );
                           })}
@@ -7474,12 +7552,15 @@ export default function App() {
                       (cat.diagnoses || []).map(d => ({ text: d, category: cat.category, icon: cat.icon }))
                     );
 
+                    const hiddenDiagSet = new Set(hiddenDiagnoses);
                     const azDiagMap = new Map();
                     customDiagnoses.forEach(d => {
-                      azDiagMap.set(d.toLowerCase(), { text: d, isCustom: true, count: 0 });
+                      const key = d.toLowerCase();
+                      if (!hiddenDiagSet.has(key)) azDiagMap.set(key, { text: d, isCustom: true, count: 0 });
                     });
                     historicalDiagnoses.forEach(h => {
                       const key = h.text.toLowerCase();
+                      if (hiddenDiagSet.has(key)) return;
                       if (!azDiagMap.has(key)) {
                         azDiagMap.set(key, { text: h.text, isCustom: false, count: h.count });
                       } else {
@@ -7488,6 +7569,7 @@ export default function App() {
                     });
                     allDiagTemplates.forEach(t => {
                       const key = t.text.toLowerCase();
+                      if (hiddenDiagSet.has(key)) return;
                       if (!azDiagMap.has(key)) {
                         azDiagMap.set(key, { text: t.text, isCustom: false, count: 0 });
                       }
@@ -7497,10 +7579,12 @@ export default function App() {
                     const activeCatObj = (diagnosisTemplates || []).find(c => c.id === activeDiagnosisCat) || diagnosisTemplates[0];
                     const sectionMap = new Map();
                     (activeCatObj?.diagnoses || []).forEach(d => {
-                      sectionMap.set(d.toLowerCase(), { text: d, count: 0, isTemplate: true });
+                      const key = d.toLowerCase();
+                      if (!hiddenDiagSet.has(key)) sectionMap.set(key, { text: d, count: 0, isTemplate: true });
                     });
                     (analyzedSectionDiagnoses[activeCatObj?.id] || []).forEach(item => {
                       const key = item.text.toLowerCase();
+                      if (hiddenDiagSet.has(key)) return;
                       if (sectionMap.has(key)) {
                         sectionMap.get(key).count = item.count;
                       } else {
@@ -7843,7 +7927,7 @@ export default function App() {
                                     textAlign: 'left',
                                     fontSize: '0.74rem',
                                     padding: '0.34rem 0.5rem',
-                                    borderRadius: item.isTemplate ? '6px 0 0 6px' : '6px',
+                                    borderRadius: '6px 0 0 6px',
                                     cursor: 'pointer',
                                     fontWeight: checked ? 800 : 600,
                                     backgroundColor: checked ? '#0f766e' : (isHighlighted ? '#ecfdf5' : '#f8fafc'),
@@ -7866,27 +7950,28 @@ export default function App() {
                                     </span>
                                   )}
                                 </button>
-                                {item.isTemplate && (
-                                  <button
-                                    type="button"
-                                    onClick={() => deleteDiagnosisSubRow(activeCatObj.id, item.text)}
-                                    title={`Remove "${item.text}" from ${activeCatObj.category}`}
-                                    style={{
-                                      fontSize: '0.74rem',
-                                      padding: '0.34rem 0.42rem',
-                                      borderRadius: '0 6px 6px 0',
-                                      border: '1px solid #cbd5e1',
-                                      borderLeft: 'none',
-                                      backgroundColor: '#fff1f2',
-                                      color: '#be123c',
-                                      cursor: 'pointer',
-                                      fontWeight: 800,
-                                      flexShrink: 0
-                                    }}
-                                  >
-                                    ×
-                                  </button>
-                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    if (item.isTemplate) deleteDiagnosisSubRow(activeCatObj.id, item.text);
+                                    if (!item.isTemplate || item.count > 0) hideDiagnosisItem(item.text);
+                                  }}
+                                  title={item.isTemplate ? `Remove "${item.text}" from ${activeCatObj.category}` : `Hide "${item.text}" from list`}
+                                  style={{
+                                    fontSize: '0.74rem',
+                                    padding: '0.34rem 0.42rem',
+                                    borderRadius: '0 6px 6px 0',
+                                    border: '1px solid #cbd5e1',
+                                    borderLeft: 'none',
+                                    backgroundColor: '#fff1f2',
+                                    color: '#be123c',
+                                    cursor: 'pointer',
+                                    fontWeight: 800,
+                                    flexShrink: 0
+                                  }}
+                                >
+                                  ×
+                                </button>
                               </div>
                             );
                           })}
@@ -7914,7 +7999,7 @@ export default function App() {
                                     textAlign: 'left',
                                     fontSize: '0.74rem',
                                     padding: '0.34rem 0.5rem',
-                                    borderRadius: item.isCustom ? '6px 0 0 6px' : '6px',
+                                    borderRadius: '6px 0 0 6px',
                                     cursor: 'pointer',
                                     fontWeight: checked ? 800 : 600,
                                     backgroundColor: checked ? '#0f766e' : (isHighlighted ? '#ecfdf5' : '#f8fafc'),
@@ -7937,27 +8022,28 @@ export default function App() {
                                     </span>
                                   )}
                                 </button>
-                                {item.isCustom && (
-                                  <button
-                                    type="button"
-                                    onClick={() => removeCustomDiagnosis(item.text)}
-                                    title="Remove custom diagnosis"
-                                    style={{
-                                      fontSize: '0.74rem',
-                                      padding: '0.34rem 0.42rem',
-                                      borderRadius: '0 6px 6px 0',
-                                      border: '1px solid #5eead4',
-                                      borderLeft: 'none',
-                                      backgroundColor: '#fff1f2',
-                                      color: '#be123c',
-                                      cursor: 'pointer',
-                                      fontWeight: 800,
-                                      flexShrink: 0
-                                    }}
-                                  >
-                                    ×
-                                  </button>
-                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    if (item.isCustom) removeCustomDiagnosis(item.text);
+                                    hideDiagnosisItem(item.text);
+                                  }}
+                                  title={item.isCustom ? 'Remove custom diagnosis' : `Hide "${item.text}" from list`}
+                                  style={{
+                                    fontSize: '0.74rem',
+                                    padding: '0.34rem 0.42rem',
+                                    borderRadius: '0 6px 6px 0',
+                                    border: '1px solid #cbd5e1',
+                                    borderLeft: 'none',
+                                    backgroundColor: '#fff1f2',
+                                    color: '#be123c',
+                                    cursor: 'pointer',
+                                    fontWeight: 800,
+                                    flexShrink: 0
+                                  }}
+                                >
+                                  ×
+                                </button>
                               </div>
                             );
                           })}
