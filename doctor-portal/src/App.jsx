@@ -977,22 +977,30 @@ export default function App() {
 
 
 
-  const [offlineLayout, setOfflineLayout] = useState({
-    pageWidth: parseInt(localStorage.getItem('pageWidthOffline')) || 800,  // px
-    pageHeight: parseInt(localStorage.getItem('pageHeightOffline')) || 1120, // px
-    fontSize: parseInt(localStorage.getItem('fontSizeOffline')) || 13,   // px
-    marginSize: parseInt(localStorage.getItem('marginSizeOffline')) || 40,   // px
-    rowSpacing: parseInt(localStorage.getItem('rowSpacingOffline')) || 12,    // px
-    useLetterhead: localStorage.getItem('useLetterheadOffline') !== 'false',
-    letterheadTopMargin: parseInt(localStorage.getItem('letterheadTopMarginOffline')) || 285,
-    letterheadBottomMargin: parseInt(localStorage.getItem('letterheadBottomMarginOffline')) || 196,
-    showSignature: localStorage.getItem('showSignatureOffline') !== 'false',
-    signatureSize: parseInt(localStorage.getItem('signatureSizeOffline')) || 228,
-    signaturePosition: localStorage.getItem('signaturePositionOffline') || 'inline',
-    signatureXOffset: parseInt(localStorage.getItem('signatureXOffsetOffline')) !== null && !isNaN(parseInt(localStorage.getItem('signatureXOffsetOffline'))) ? parseInt(localStorage.getItem('signatureXOffsetOffline')) : -4,
-    signatureYOffset: parseInt(localStorage.getItem('signatureYOffsetOffline')) !== null && !isNaN(parseInt(localStorage.getItem('signatureYOffsetOffline'))) ? parseInt(localStorage.getItem('signatureYOffsetOffline')) : -36,
-    fontFamily: localStorage.getItem('fontFamilyOffline') || 'Plus Jakarta Sans'
-  });
+  const getSavedOfflineLayout = () => {
+    const parseIntOrDefault = (key, fallback) => {
+      const parsed = parseInt(localStorage.getItem(key), 10);
+      return Number.isNaN(parsed) ? fallback : parsed;
+    };
+    return {
+      pageWidth: parseInt(localStorage.getItem('pageWidthOffline'), 10) || 800,
+      pageHeight: parseInt(localStorage.getItem('pageHeightOffline'), 10) || 1120,
+      fontSize: parseInt(localStorage.getItem('fontSizeOffline'), 10) || 13,
+      marginSize: parseInt(localStorage.getItem('marginSizeOffline'), 10) || 40,
+      rowSpacing: parseInt(localStorage.getItem('rowSpacingOffline'), 10) || 12,
+      useLetterhead: localStorage.getItem('useLetterheadOffline') !== 'false',
+      letterheadTopMargin: parseIntOrDefault('letterheadTopMarginOffline', 285),
+      letterheadBottomMargin: parseIntOrDefault('letterheadBottomMarginOffline', 196),
+      showSignature: localStorage.getItem('showSignatureOffline') !== 'false',
+      signatureSize: parseInt(localStorage.getItem('signatureSizeOffline'), 10) || 228,
+      signaturePosition: localStorage.getItem('signaturePositionOffline') || 'inline',
+      signatureXOffset: parseIntOrDefault('signatureXOffsetOffline', -4),
+      signatureYOffset: parseIntOrDefault('signatureYOffsetOffline', -36),
+      fontFamily: localStorage.getItem('fontFamilyOffline') || 'Plus Jakarta Sans'
+    };
+  };
+
+  const [offlineLayout, setOfflineLayout] = useState(getSavedOfflineLayout);
 
   const updateOfflineLayout = (key, val) => {
     setOfflineLayout(prev => {
@@ -3293,7 +3301,7 @@ export default function App() {
               border: none !important;
               display: flex !important;
               flex-direction: column !important;
-              justifyContent: space-between !important;
+              justify-content: space-between !important;
               page-break-inside: avoid !important;
               page-break-before: avoid !important;
               page-break-after: avoid !important;
@@ -3412,22 +3420,23 @@ export default function App() {
     });
     setEditingOfflineMedIndex(null);
     setEditingOfflineMed({ name: '', composition: '', dosage: '', frequency: '' });
+    const baseLayout = getSavedOfflineLayout();
     setOfflineLayout(prev => ({
       ...prev,
-      pageWidth: rx.pageWidth || 800,
-      pageHeight: rx.pageHeight || 1120,
-      fontSize: rx.fontSize || 13,
-      marginSize: rx.marginSize || 40,
-      rowSpacing: rx.rowSpacing || 12,
-      useLetterhead: rx.useLetterhead !== undefined ? rx.useLetterhead : false,
-      letterheadTopMargin: rx.letterheadTopMargin || parseInt(localStorage.getItem('letterheadTopMarginOffline')) || 340,
-      letterheadBottomMargin: rx.letterheadBottomMargin || parseInt(localStorage.getItem('letterheadBottomMarginOffline')) || 220,
-      showSignature: rx.showSignature !== undefined ? rx.showSignature : (localStorage.getItem('showSignatureOffline') !== 'false'),
-      signatureSize: rx.signatureSize || parseInt(localStorage.getItem('signatureSizeOffline')) || 220,
-      signaturePosition: rx.signaturePosition || localStorage.getItem('signaturePositionOffline') || 'inline',
-      signatureXOffset: rx.signatureXOffset !== undefined ? rx.signatureXOffset : (parseInt(localStorage.getItem('signatureXOffsetOffline')) || 0),
-      signatureYOffset: rx.signatureYOffset !== undefined ? rx.signatureYOffset : (parseInt(localStorage.getItem('signatureYOffsetOffline')) || 0),
-      fontFamily: rx.fontFamily || localStorage.getItem('fontFamilyOffline') || 'Plus Jakarta Sans'
+      ...baseLayout,
+      pageWidth: rx.pageWidth || baseLayout.pageWidth,
+      pageHeight: rx.pageHeight || baseLayout.pageHeight,
+      fontSize: rx.fontSize || baseLayout.fontSize,
+      marginSize: rx.marginSize || baseLayout.marginSize,
+      rowSpacing: rx.rowSpacing || baseLayout.rowSpacing,
+      letterheadTopMargin: rx.letterheadTopMargin || baseLayout.letterheadTopMargin,
+      letterheadBottomMargin: rx.letterheadBottomMargin || baseLayout.letterheadBottomMargin,
+      showSignature: rx.showSignature !== undefined ? rx.showSignature : baseLayout.showSignature,
+      signatureSize: rx.signatureSize || baseLayout.signatureSize,
+      signaturePosition: rx.signaturePosition || baseLayout.signaturePosition,
+      signatureXOffset: rx.signatureXOffset !== undefined ? rx.signatureXOffset : baseLayout.signatureXOffset,
+      signatureYOffset: rx.signatureYOffset !== undefined ? rx.signatureYOffset : baseLayout.signatureYOffset,
+      fontFamily: rx.fontFamily || baseLayout.fontFamily
     }));
   };
 
@@ -3460,20 +3469,7 @@ export default function App() {
     setTempMed({ name: '', composition: '', dosage: '', frequency: '' });
     setOfflineLayout(prev => ({
       ...prev,
-      pageWidth: 800,
-      pageHeight: 1120,
-      fontSize: 13,
-      marginSize: 40,
-      rowSpacing: 12,
-      useLetterhead: localStorage.getItem('useLetterheadOffline') === 'true',
-      letterheadTopMargin: parseInt(localStorage.getItem('letterheadTopMarginOffline')) || 340,
-      letterheadBottomMargin: parseInt(localStorage.getItem('letterheadBottomMarginOffline')) || 220,
-      showSignature: localStorage.getItem('showSignatureOffline') !== 'false',
-      signatureSize: parseInt(localStorage.getItem('signatureSizeOffline')) || 220,
-      signaturePosition: localStorage.getItem('signaturePositionOffline') || 'inline',
-      signatureXOffset: parseInt(localStorage.getItem('signatureXOffsetOffline')) || 0,
-      signatureYOffset: parseInt(localStorage.getItem('signatureYOffsetOffline')) || 0,
-      fontFamily: localStorage.getItem('fontFamilyOffline') || 'Plus Jakarta Sans'
+      ...getSavedOfflineLayout()
     }));
     fetchNextReferenceId(true);
   };
@@ -4355,7 +4351,7 @@ export default function App() {
 
     window.addEventListener('keydown', handleGlobalKeyDown);
     return () => window.removeEventListener('keydown', handleGlobalKeyDown);
-  }, [dashboardView, user, opdQueue, offlineForm, originalConsultDate, selectedOfflineRxId, tempMed, token, medicinesList]);
+  }, [dashboardView, user, opdQueue, offlineForm, offlineLayout, originalConsultDate, selectedOfflineRxId, tempMed, token, medicinesList]);
 
   // End Video Call & mark completed on both ends
   const endConsultation = async () => {
@@ -8712,14 +8708,29 @@ export default function App() {
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.8rem', fontWeight: 800, color: '#0f766e', flexWrap: 'wrap' }}>
                   <span>📜 Pre-Printed Letterhead</span>
-                  {offlineLayout.useLetterhead && (
-                    <span
-                      title={`Print settings: Top clearance ${offlineLayout.letterheadTopMargin || 285}px, Bottom clearance ${offlineLayout.letterheadBottomMargin || 196}px will be applied on Print.`}
-                      style={{ fontSize: '0.66rem', fontWeight: 700, backgroundColor: '#f0fdfa', border: '1px solid #99f6e4', color: '#0f766e', padding: '0.1rem 0.45rem', borderRadius: '4px' }}
-                    >
-                      Print Clearance: {offlineLayout.letterheadTopMargin || 285}px Top / {offlineLayout.letterheadBottomMargin || 196}px Bottom
-                    </span>
-                  )}
+                  <button
+                    type="button"
+                    onClick={() => updateOfflineLayout('useLetterhead', !offlineLayout.useLetterhead)}
+                    title={
+                      offlineLayout.useLetterhead
+                        ? `Print settings active: Top clearance ${offlineLayout.letterheadTopMargin || 285}px, Bottom clearance ${offlineLayout.letterheadBottomMargin || 196}px will be applied on Print. Click to toggle.`
+                        : 'Pre-printed letterhead clearance is currently OFF (0px margin). Click to enable.'
+                    }
+                    style={{
+                      fontSize: '0.68rem',
+                      fontWeight: 700,
+                      backgroundColor: offlineLayout.useLetterhead ? '#f0fdfa' : '#fff7ed',
+                      border: offlineLayout.useLetterhead ? '1px solid #99f6e4' : '1.5px solid #fb923c',
+                      color: offlineLayout.useLetterhead ? '#0f766e' : '#c2410c',
+                      padding: '0.12rem 0.5rem',
+                      borderRadius: '4px',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    {offlineLayout.useLetterhead
+                      ? `✓ Print Clearance: ${offlineLayout.letterheadTopMargin || 285}px Top / ${offlineLayout.letterheadBottomMargin || 196}px Bottom`
+                      : '⚠ Letterhead Margin OFF (0px) — Click to Enable'}
+                  </button>
                 </div>
 
                 <div style={{ display: 'flex', gap: '0.45rem', alignItems: 'center' }}>
