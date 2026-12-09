@@ -173,6 +173,35 @@ const deduplicatePrescriptions = (list) => {
   });
 };
 
+const getSafeTimestamp = (val) => {
+  if (!val) return 0;
+  const ts = new Date(val).getTime();
+  return Number.isNaN(ts) ? 0 : ts;
+};
+
+const getConsultDayKey = (rx) => {
+  const raw = rx?.consultDate || rx?.consult_date || rx?.createdAt || rx?.created_at;
+  if (!raw) return '';
+  const str = String(raw);
+  if (/^\d{4}-\d{2}-\d{2}/.test(str)) return str.slice(0, 10);
+  const ts = getSafeTimestamp(raw);
+  return ts ? getLocalDateStr(new Date(ts)) : '';
+};
+
+const comparePrescriptionsNewestFirst = (a, b) => {
+  const dayA = getConsultDayKey(a);
+  const dayB = getConsultDayKey(b);
+  if (dayA !== dayB) return dayB.localeCompare(dayA);
+
+  const timeA = getSafeTimestamp(a?.updatedAt || a?.updated_at || a?.createdAt || a?.created_at);
+  const timeB = getSafeTimestamp(b?.updatedAt || b?.updated_at || b?.createdAt || b?.created_at);
+  if (timeB !== timeA) return timeB - timeA;
+
+  const refA = parseInt(String(a?.referenceId || a?.reference_id || '').replace(/^ref-?/i, '').split('/')[0], 10) || 0;
+  const refB = parseInt(String(b?.referenceId || b?.reference_id || '').replace(/^ref-?/i, '').split('/')[0], 10) || 0;
+  return refB - refA;
+};
+
 const sanitizeDisplayPhone = (val) => {
   if (!val) return '';
   const trimmed = String(val).trim();
@@ -2633,14 +2662,7 @@ export default function App() {
 
           const combined = [...unsyncedLocal, ...data.prescriptions];
           const cleanList = deduplicatePrescriptions(combined);
-          cleanList.sort((a, b) => {
-            const dateA = new Date(a.consultDate || a.consult_date || a.createdAt || a.created_at || 0).getTime();
-            const dateB = new Date(b.consultDate || b.consult_date || b.createdAt || b.created_at || 0).getTime();
-            if (dateB !== dateA) return dateB - dateA;
-            const refA = parseInt(String(a.referenceId || a.reference_id || '').replace(/^ref-?/i, '').split('/')[0], 10) || 0;
-            const refB = parseInt(String(b.referenceId || b.reference_id || '').replace(/^ref-?/i, '').split('/')[0], 10) || 0;
-            return refB - refA;
-          });
+          cleanList.sort(comparePrescriptionsNewestFirst);
 
           cacheOfflinePrescriptionsSafely(cleanList);
           return cleanList;
@@ -2822,12 +2844,13 @@ export default function App() {
       return;
     }
     const medName = tempMed.name.trim();
+    const resolvedTiming = expandFrequencyShorthand(tempMed.frequency) || '1-0-0 (सुबह नाश्ते के बाद)';
     const newMed = {
       id: `med-${Date.now()}`,
       name: medName,
       composition: tempMed.composition?.trim() || null,
       dosage: tempMed.dosage?.trim() || '1 Tab',
-      timing: tempMed.frequency?.trim() || '1-0-0 सुबह नाश्ते के बाद'
+      timing: resolvedTiming
     };
 
     setMedicinesList(prev => {
@@ -3095,14 +3118,7 @@ export default function App() {
       const filtered = prev.filter(r => r.id !== targetRxId);
 
       const updated = deduplicatePrescriptions([newRx, ...filtered]);
-      updated.sort((a, b) => {
-        const dateA = new Date(a.consultDate || a.consult_date || a.createdAt || a.created_at || 0).getTime();
-        const dateB = new Date(b.consultDate || b.consult_date || b.createdAt || b.created_at || 0).getTime();
-        if (dateB !== dateA) return dateB - dateA;
-        const refA = parseInt(String(a.referenceId || a.reference_id || '').replace(/^ref-?/i, '').split('/')[0], 10) || 0;
-        const refB = parseInt(String(b.referenceId || b.reference_id || '').replace(/^ref-?/i, '').split('/')[0], 10) || 0;
-        return refB - refA;
-      });
+      updated.sort(comparePrescriptionsNewestFirst);
       cacheOfflinePrescriptionsSafely(updated);
       return updated;
     });
@@ -3142,20 +3158,30 @@ export default function App() {
     setIsSavingOfflineRx(true);
 
     try {
-      // Proactively add any currently typed tempMed to the list so the doctor doesn't lose it
-      let currentMeds = [...(offlineForm.medications || [])];
+      // Proactively add any currently typed tempMed to the list (expanding shorthand like BD/OD/101)
+      let currentMeds = (offlineForm.medications || []).map(med => ({
+        ...med,
+        frequency: med?.frequency ? expandFrequencyShorthand(med.frequency) : ''
+      }));
       if (tempMed.name && tempMed.name.trim()) {
-        currentMeds.push({ ...tempMed });
+        const expandedPendingMed = {
+          ...tempMed,
+          name: tempMed.name.trim(),
+          composition: typeof tempMed.composition === 'string' ? tempMed.composition.trim() : '',
+          dosage: typeof tempMed.dosage === 'string' ? tempMed.dosage.trim() : '',
+          frequency: expandFrequencyShorthand(tempMed.frequency)
+        };
+        currentMeds.push(expandedPendingMed);
         // Update state for consistency
-        setOfflineForm(prev => ({ ...prev, medications: [...(prev.medications || []), { ...tempMed }] }));
+        setOfflineForm(prev => ({ ...prev, medications: currentMeds }));
         setTempMed({ name: '', composition: '', dosage: '', frequency: '' });
+      } else {
+        setOfflineForm(prev => ({ ...prev, medications: currentMeds }));
       }
 
       // Only update an existing prescription if selectedOfflineRxId was explicitly loaded (e.g. editing an existing prescription)
       // When starting fresh from Queue or New Prescription, currentRxId is null so a new distinct prescription is created!
       let currentRxId = selectedOfflineRxId;
-
-      const isNewVisit = currentRxId && (offlineForm.consultDate !== originalConsultDate);
 
       // Identify target queue patient ID to mark as COMPLETED
       const currentRef = (offlineForm.referenceId || '').replace(/^ref-?/i, '').trim();
@@ -3171,9 +3197,28 @@ export default function App() {
         return found ? found.id : null;
       })();
 
+      // If consulting an uncompleted queue patient today while an older-date Rx was loaded,
+      // always save as a brand-new consultation for today instead of overwriting their past visit!
+      const todayStr = getLocalDateStr();
+      const isTodayConsultForQueuedOldRx = Boolean(
+        targetQueueId &&
+        currentRxId &&
+        originalConsultDate &&
+        originalConsultDate !== todayStr &&
+        offlineForm.consultDate === originalConsultDate
+      );
+      const isNewVisit = Boolean(
+        (currentRxId && (offlineForm.consultDate !== originalConsultDate)) ||
+        isTodayConsultForQueuedOldRx
+      );
+      const effectiveConsultDate = isTodayConsultForQueuedOldRx
+        ? todayStr
+        : (offlineForm.consultDate || todayStr);
+
       const body = {
         id: isNewVisit ? undefined : (currentRxId || undefined),
         ...offlineForm,
+        consultDate: effectiveConsultDate,
         medications: currentMeds,
         ...offlineLayout,
         queuePatientId: targetQueueId || undefined
@@ -3221,6 +3266,7 @@ export default function App() {
         setOfflineForm(prev => ({
           ...prev,
           referenceId: savedRx.referenceId || prev.referenceId || '',
+          consultDate: savedConsultDay || prev.consultDate,
           privateNotes: savedRx.privateNotes
         }));
 
@@ -3630,11 +3676,11 @@ export default function App() {
     }
   };
 
-  // Expand shorthand frequency codes (e.g. bff/bbf, 100, 101, 001, 111, sos)
+  // Expand shorthand frequency codes (e.g. bff/bbf, 100, 101, 001, 111, bd, od, tds, hs, sos)
   const expandFrequencyShorthand = (raw) => {
     if (!raw || typeof raw !== 'string') return '';
     const trimmed = raw.trim();
-    const key = trimmed.toLowerCase().replace(/\s+/g, '');
+    const key = trimmed.toLowerCase().replace(/[\s.]+/g, '');
     const map = {
       'bbf': '1-0-0 (सुबह नाश्ते से पहले खाली पेट)',
       'bff': '1-0-0 (सुबह नाश्ते से पहले खाली पेट)',
@@ -3644,14 +3690,22 @@ export default function App() {
       '101': '1-0-1 (सुबह-रात भोजन के बाद)',
       '1-0-1': '1-0-1 (सुबह-रात भोजन के बाद)',
       'bd': '1-0-1 (सुबह-रात भोजन के बाद)',
+      'bid': '1-0-1 (सुबह-रात भोजन के बाद)',
       '001': '0-0-1 (रात को सोने से पहले)',
       '0-0-1': '0-0-1 (रात को सोने से पहले)',
       'hs': '0-0-1 (रात को सोने से पहले)',
       '111': '1-1-1 (सुबह-दोपहर-रात)',
       '1-1-1': '1-1-1 (सुबह-दोपहर-रात)',
       'tds': '1-1-1 (सुबह-दोपहर-रात)',
+      'tid': '1-1-1 (सुबह-दोपहर-रात)',
+      '110': '1-1-0 (सुबह-दोपहर भोजन के बाद)',
+      '1-1-0': '1-1-0 (सुबह-दोपहर भोजन के बाद)',
       '010': '0-1-0 (दोपहर भोजन के बाद)',
       '0-1-0': '0-1-0 (दोपहर भोजन के बाद)',
+      '011': '0-1-1 (दोपहर-रात भोजन के बाद)',
+      '0-1-1': '0-1-1 (दोपहर-रात भोजन के बाद)',
+      'qds': '1-1-1-1 (दिन में 4 बार)',
+      'qid': '1-1-1-1 (दिन में 4 बार)',
       'sos': 'SOS (आवश्यकता पड़ने पर)'
     };
     return map[key] || trimmed;
@@ -3763,7 +3817,9 @@ export default function App() {
       name: editingOfflineMed.name.trim(),
       composition: editingOfflineMed.composition && typeof editingOfflineMed.composition === 'string' ? editingOfflineMed.composition.trim() : '',
       dosage: editingOfflineMed.dosage && typeof editingOfflineMed.dosage === 'string' ? editingOfflineMed.dosage.trim() : '',
-      frequency: editingOfflineMed.frequency && typeof editingOfflineMed.frequency === 'string' ? editingOfflineMed.frequency.trim() : ''
+      frequency: editingOfflineMed.frequency && typeof editingOfflineMed.frequency === 'string'
+        ? expandFrequencyShorthand(editingOfflineMed.frequency)
+        : ''
     };
 
     setOfflineForm(prev => {
@@ -5602,14 +5658,7 @@ export default function App() {
 
                     <div className="rx-queue-list" style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
                       {deduplicatePrescriptions(offlineRxList)
-                        .sort((a, b) => {
-                          const dateA = new Date(a.consultDate || a.consult_date || a.createdAt || a.created_at || 0).getTime();
-                          const dateB = new Date(b.consultDate || b.consult_date || b.createdAt || b.created_at || 0).getTime();
-                          if (dateB !== dateA) return dateB - dateA;
-                          const refA = parseInt(String(a.referenceId || a.reference_id || '').replace(/^ref-?/i, '').split('/')[0], 10) || 0;
-                          const refB = parseInt(String(b.referenceId || b.reference_id || '').replace(/^ref-?/i, '').split('/')[0], 10) || 0;
-                          return refB - refA;
-                        })
+                        .sort(comparePrescriptionsNewestFirst)
                         .filter(r => {
                           if (!rxSidebarSearch.trim()) return true;
                           const q = rxSidebarSearch.toLowerCase();
@@ -8213,7 +8262,7 @@ export default function App() {
                                 name: selected.name,
                                 composition: selected.composition || '',
                                 dosage: selected.dosage || '1 Tab',
-                                frequency: selected.timing || detectSmartDrugTiming(selected.name, selected.composition, rxInstructionLanguage) || '1-0-0 (सुबह नाश्ते के बाद)'
+                                frequency: expandFrequencyShorthand(selected.timing) || detectSmartDrugTiming(selected.name, selected.composition, rxInstructionLanguage) || '1-0-0 (सुबह नाश्ते के बाद)'
                               });
                               setActiveSearchIndex(null);
                               setTimeout(() => {
@@ -8257,7 +8306,7 @@ export default function App() {
                                   name: m.name,
                                   composition: m.composition || '',
                                   dosage: m.dosage || '1 Tab',
-                                  frequency: m.timing || detectSmartDrugTiming(m.name, m.composition, rxInstructionLanguage) || '1-0-0 (सुबह नाश्ते के बाद)'
+                                  frequency: expandFrequencyShorthand(m.timing) || detectSmartDrugTiming(m.name, m.composition, rxInstructionLanguage) || '1-0-0 (सुबह नाश्ते के बाद)'
                                 });
                                 setActiveSearchIndex(null);
                                 setTimeout(() => {
@@ -8324,6 +8373,14 @@ export default function App() {
                       placeholder="1-0-0 (सुबह खाली पेट)"
                       value={tempMed.frequency}
                       onChange={e => setTempMed(prev => ({ ...prev, frequency: e.target.value }))}
+                      onBlur={() => {
+                        if (tempMed.frequency && tempMed.frequency.trim()) {
+                          const expanded = expandFrequencyShorthand(tempMed.frequency);
+                          if (expanded !== tempMed.frequency) {
+                            setTempMed(prev => ({ ...prev, frequency: expanded }));
+                          }
+                        }
+                      }}
                       onKeyDown={e => {
                         if (e.key === 'Enter') {
                           e.preventDefault();
@@ -8450,7 +8507,7 @@ export default function App() {
                                                 name: medItem.name,
                                                 composition: medItem.composition || '',
                                                 dosage: medItem.dosage || prev.dosage || '1 Tab',
-                                                frequency: medItem.timing || prev.frequency || '1-0-0 सुबह नाश्ते के बाद'
+                                                frequency: expandFrequencyShorthand(medItem.timing) || prev.frequency || '1-0-0 (सुबह नाश्ते के बाद)'
                                               }));
                                               setShowEditMedDropdown(false);
                                             }}
@@ -8494,6 +8551,14 @@ export default function App() {
                                     className="rx-input"
                                     value={editingOfflineMed.frequency}
                                     onChange={e => setEditingOfflineMed(prev => ({ ...prev, frequency: e.target.value }))}
+                                    onBlur={() => {
+                                      if (editingOfflineMed.frequency && editingOfflineMed.frequency.trim()) {
+                                        const expanded = expandFrequencyShorthand(editingOfflineMed.frequency);
+                                        if (expanded !== editingOfflineMed.frequency) {
+                                          setEditingOfflineMed(prev => ({ ...prev, frequency: expanded }));
+                                        }
+                                      }
+                                    }}
                                     style={{ padding: '0.25rem 0.45rem', fontSize: '0.8rem', width: '100%' }}
                                     placeholder="Frequency & Instructions"
                                     onKeyDown={e => {

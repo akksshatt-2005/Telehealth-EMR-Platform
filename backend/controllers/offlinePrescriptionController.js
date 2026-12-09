@@ -644,6 +644,29 @@ export async function createOfflinePrescription(req, res) {
   }
 }
 
+const compareServerPrescriptionsNewestFirst = (a, b) => {
+  const toDay = (rx) => {
+    const raw = rx?.consultDate || rx?.consult_date || rx?.createdAt || rx?.created_at;
+    if (!raw) return '';
+    const d = new Date(raw);
+    return Number.isNaN(d.getTime()) ? '' : d.toISOString().slice(0, 10);
+  };
+  const toTs = (val) => {
+    if (!val) return 0;
+    const t = new Date(val).getTime();
+    return Number.isNaN(t) ? 0 : t;
+  };
+  const dayA = toDay(a);
+  const dayB = toDay(b);
+  if (dayA !== dayB) return dayB.localeCompare(dayA);
+  const timeA = toTs(a?.updatedAt || a?.updated_at || a?.createdAt || a?.created_at);
+  const timeB = toTs(b?.updatedAt || b?.updated_at || b?.createdAt || b?.created_at);
+  if (timeB !== timeA) return timeB - timeA;
+  const refA = parseInt(String(a?.referenceId || a?.reference_id || '').replace(/^ref-?/i, '').split('/')[0], 10) || 0;
+  const refB = parseInt(String(b?.referenceId || b?.reference_id || '').replace(/^ref-?/i, '').split('/')[0], 10) || 0;
+  return refB - refA;
+};
+
 /**
  * Get all offline prescriptions for the authenticated doctor.
  */
@@ -716,15 +739,8 @@ export async function getOfflinePrescriptions(req, res) {
       }
     }
 
-    // Always ensure newest first (descending by consultDate/createdAt, then by reference serial)
-    prescriptions.sort((a, b) => {
-      const dateA = new Date(a.consultDate || a.consult_date || a.createdAt || a.created_at || 0).getTime();
-      const dateB = new Date(b.consultDate || b.consult_date || b.createdAt || b.created_at || 0).getTime();
-      if (dateB !== dateA) return dateB - dateA;
-      const refA = parseInt(String(a.referenceId || a.reference_id || '').replace(/^ref-?/i, '').split('/')[0], 10) || 0;
-      const refB = parseInt(String(b.referenceId || b.reference_id || '').replace(/^ref-?/i, '').split('/')[0], 10) || 0;
-      return refB - refA;
-    });
+    // Always ensure newest first (descending by consultDate day, then updatedAt/createdAt, then reference serial)
+    prescriptions.sort(compareServerPrescriptionsNewestFirst);
 
     return res.status(200).json({
       success: true,
@@ -732,14 +748,7 @@ export async function getOfflinePrescriptions(req, res) {
     });
   } catch (error) {
     console.warn('Database offline, serving memory prescriptions fallback:', error.message);
-    const sortedFallback = [...inMemoryPrescriptions].sort((a, b) => {
-      const dateA = new Date(a.consultDate || a.consult_date || a.createdAt || a.created_at || 0).getTime();
-      const dateB = new Date(b.consultDate || b.consult_date || b.createdAt || b.created_at || 0).getTime();
-      if (dateB !== dateA) return dateB - dateA;
-      const refA = parseInt(String(a.referenceId || a.reference_id || '').replace(/^ref-?/i, '').split('/')[0], 10) || 0;
-      const refB = parseInt(String(b.referenceId || b.reference_id || '').replace(/^ref-?/i, '').split('/')[0], 10) || 0;
-      return refB - refA;
-    });
+    const sortedFallback = [...inMemoryPrescriptions].sort(compareServerPrescriptionsNewestFirst);
     return res.status(200).json({
       success: true,
       prescriptions: sortedFallback
