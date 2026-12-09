@@ -3,6 +3,13 @@ import { PrismaClient } from '@prisma/client';
 
 const prisma = new PrismaClient();
 
+const isPlaceholderPhone = (val) => {
+  if (!val) return true;
+  const digits = String(val).replace(/\D/g, '');
+  if (!digits || digits.length < 7) return true;
+  return /^(\d)\1{6,}$/.test(digits) || digits === '1234567890' || digits === '0123456789';
+};
+
 const DEFAULT_OPD_QUEUE = [
   { id: 'mock-1', token_number: 1, patient_name: 'Naseem', patient_age: 53, age: 53, patient_gender: 'Male', gender: 'Male', patient_type: 'FOLLOW_UP', fee_status: 'FREE', payment_mode: 'FREE', reference_id: 'REF-213/2026', patient_phone: '9876543210', phone: '9876543210', status: 'COMPLETED', chief_complaints: 'ANXIETY , RESTLESSNESS, DYSPNEA, BODY PAINS, INTERMITTENT PANIC ATTACKS', diagnosis: 'PANIC DISORDER WITH MILD AGORAPHOBIA', created_at: '2026-11-11T10:00:00.000Z' },
   { id: 'mock-2', token_number: 2, patient_name: 'Shabana Begum', patient_age: 48, age: 48, patient_gender: 'Female', gender: 'Female', patient_type: 'FOLLOW_UP', fee_status: 'PAID', payment_mode: 'CASH', reference_id: 'REF-218/2026', patient_phone: '9876543210', phone: '9876543210', status: 'COMPLETED', chief_complaints: 'CHRONIC NECK STIFFNESS, BILATERAL TEMPLE HEADACHE', diagnosis: 'TENSION-TYPE HEADACHE & SOMATOFORM PAIN', created_at: '2026-11-11T10:30:00.000Z' },
@@ -146,7 +153,25 @@ export async function checkInPatient(req, res) {
   }
 
   try {
-    const finalPatientType = patientType === 'FOLLOW_UP' ? 'FOLLOW_UP' : 'NEW';
+    let finalPatientType = patientType === 'FOLLOW_UP' ? 'FOLLOW_UP' : 'NEW';
+    const cleanPhone = !isPlaceholderPhone(patientPhone) ? String(patientPhone).trim() : null;
+
+    // If checking in with an existing Reference ID from previous prescriptions, treat as FOLLOW_UP
+    // even when paying consultation fees after a long gap.
+    if (finalPatientType === 'NEW' && referenceId && String(referenceId).trim()) {
+      try {
+        const existingRefRx = await prisma.offlinePrescription.findFirst({
+          where: { referenceId: { equals: String(referenceId).trim(), mode: 'insensitive' } },
+          select: { id: true }
+        });
+        if (existingRefRx) {
+          finalPatientType = 'FOLLOW_UP';
+        }
+      } catch (refCheckErr) {
+        console.warn('Reference ID follow-up check notice:', refCheckErr.message);
+      }
+    }
+
     const finalFeeStatus = ['PAID', 'PENDING', 'FREE'].includes(feeStatus) ? feeStatus : (finalPatientType === 'FOLLOW_UP' ? 'FREE' : 'PAID');
     const finalPaymentMode = ['CASH', 'UPI', 'FREE'].includes(paymentMode) ? paymentMode : (finalFeeStatus === 'FREE' ? 'FREE' : 'CASH');
     const parsedFee = parseFloat(feeAmount);
@@ -222,7 +247,7 @@ export async function checkInPatient(req, res) {
     `,
       todayTokenNum,
       patientName.trim(),
-      patientPhone ? patientPhone.trim() : null,
+      cleanPhone,
       ageNum,
       patientGender || 'Male',
       finalReferenceId,
@@ -268,8 +293,8 @@ export async function checkInPatient(req, res) {
       id: `queue-${Date.now()}-${Math.random().toString(36).substr(2, 6)}`,
       token_number: todayTokenNum,
       patient_name: patientName.trim(),
-      patient_phone: patientPhone ? patientPhone.trim() : null,
-      phone: patientPhone ? patientPhone.trim() : null,
+      patient_phone: !isPlaceholderPhone(patientPhone) ? String(patientPhone).trim() : null,
+      phone: !isPlaceholderPhone(patientPhone) ? String(patientPhone).trim() : null,
       patient_age: parseInt(patientAge, 10),
       age: parseInt(patientAge, 10),
       patient_gender: patientGender,
@@ -282,7 +307,7 @@ export async function checkInPatient(req, res) {
       temperature: temperature ? temperature.trim() : null,
       chief_complaints: chiefComplaints ? chiefComplaints.trim() : null,
       private_notes: privateNotes ? privateNotes.trim() : null,
-      patient_type: patientType === 'FOLLOW_UP' ? 'FOLLOW_UP' : 'NEW',
+      patient_type: (patientType === 'FOLLOW_UP' || (referenceId && String(referenceId).trim())) ? 'FOLLOW_UP' : 'NEW',
       fee_status: feeStatus || 'PAID',
       fee_amount: feeAmount || 700,
       payment_mode: paymentMode || 'CASH',
@@ -598,7 +623,7 @@ export async function searchPatients(req, res) {
         patients.push({
           referenceId: rx.referenceId,
           patientName: rx.patientName,
-          patientPhone: rx.patientPhone,
+          patientPhone: !isPlaceholderPhone(rx.patientPhone) ? rx.patientPhone : '',
           patientAge: rx.patientAge,
           patientGender: rx.patientGender,
           chiefComplaints: rx.chiefComplaints,

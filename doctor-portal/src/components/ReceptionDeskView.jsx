@@ -53,6 +53,38 @@ export default function ReceptionDeskView({
     return () => clearInterval(interval);
   }, []);
 
+  const sanitizePhone = (val) => {
+    if (!val) return '';
+    const trimmed = String(val).trim();
+    const digits = trimmed.replace(/\D/g, '');
+    if (!digits || digits.length < 7) return '';
+    if (/^(\d)\1{6,}$/.test(digits) || digits === '1234567890' || digits === '0123456789') return '';
+    return trimmed;
+  };
+
+  // Match typed full name against known previous patients so returning patients are never lost if Fast Lookup was skipped
+  const nameMatchedPreviousPatients = useMemo(() => {
+    if (selectedPatientNotice || formData.referenceId.trim()) return [];
+    const typed = (formData.patientName || '').trim().toLowerCase();
+    if (typed.length < 3) return [];
+    const pool = Array.isArray(offlineRxList) ? offlineRxList : [];
+    const seen = new Set();
+    const matches = [];
+    for (const rx of pool) {
+      const rxName = (rx.patientName || '').trim().toLowerCase();
+      if (!rxName) continue;
+      if (rxName === typed || (typed.length >= 4 && rxName.includes(typed))) {
+        const key = `${rxName}_${(rx.referenceId || '').trim().toLowerCase()}`;
+        if (!seen.has(key)) {
+          seen.add(key);
+          matches.push(rx);
+        }
+      }
+      if (matches.length >= 3) break;
+    }
+    return matches;
+  }, [formData.patientName, formData.referenceId, selectedPatientNotice, offlineRxList]);
+
   // Helper for local date comparison (YYYY-MM-DD)
   const getLocalDateStr = (d = new Date()) => {
     const yr = d.getFullYear();
@@ -250,25 +282,40 @@ export default function ReceptionDeskView({
 
   // Select an existing patient / family member
   const handleSelectPatient = (patient) => {
+    const cleanPatientPhone = sanitizePhone(patient.patientPhone);
+    const searchAsPhone = /^\+?\d[\d\s-]{6,}$/.test((searchQuery || '').trim()) ? sanitizePhone(searchQuery) : '';
+
+    // Check days since last visit to default fee appropriately (still editable below, and ALWAYS keeps FOLLOW_UP type)
+    let daysSinceLastVisit = 0;
+    const lastVisitRaw = patient.consultDate || patient.createdAt;
+    if (lastVisitRaw) {
+      const lastDate = new Date(lastVisitRaw);
+      if (!Number.isNaN(lastDate.getTime())) {
+        daysSinceLastVisit = Math.floor((Date.now() - lastDate.getTime()) / (1000 * 60 * 60 * 24));
+      }
+    }
+    const isPaidReturnVisit = daysSinceLastVisit > 15;
+
     setFormData(prev => ({
       ...prev,
       patientName: patient.patientName || '',
-      patientPhone: patient.patientPhone || searchQuery || '',
+      patientPhone: cleanPatientPhone || searchAsPhone || '',
       patientAge: patient.patientAge ? String(patient.patientAge) : '',
       patientGender: patient.patientGender || 'Male',
       referenceId: patient.referenceId || '',
       chiefComplaints: '',
       privateNotes: '',
       patientType: 'FOLLOW_UP',
-      feeStatus: 'FREE',
+      feeStatus: isPaidReturnVisit ? 'PAID' : 'FREE',
       paymentMode: 'CASH',
-      feeAmount: '0'
+      feeAmount: isPaidReturnVisit ? '700' : '0'
     }));
 
     setSelectedPatientNotice({
       name: patient.patientName,
       refId: patient.referenceId,
       date: patient.consultDate || patient.createdAt,
+      daysAgo: daysSinceLastVisit,
       type: 'EXISTING'
     });
     setSearchResults([]);
@@ -352,7 +399,14 @@ export default function ReceptionDeskView({
       const created = [];
 
       for (const name of patientNames) {
-        const payload = { ...formData, patientName: name };
+        const cleanedFormPhone = sanitizePhone(formData.patientPhone);
+        const resolvedType = (formData.referenceId && formData.referenceId.trim()) ? 'FOLLOW_UP' : formData.patientType;
+        const payload = {
+          ...formData,
+          patientName: name,
+          patientPhone: cleanedFormPhone,
+          patientType: resolvedType
+        };
         let res = await fetch(`${API_BASE_URL}/opd/checkin`, {
           method: 'POST',
           headers: {
@@ -808,8 +862,8 @@ export default function ReceptionDeskView({
                           <span style={{ fontSize: '0.78rem', color: '#64748b', marginLeft: '0.4rem' }}>
                             ({patient.patientAge} Yrs / {patient.patientGender}) • Ref: <span style={{ color: '#0f766e', fontWeight: 800 }}>{patient.referenceId || 'N/A'}</span>
                           </span>
-                          {patient.patientPhone && (
-                            <div style={{ fontSize: '0.74rem', color: '#64748b' }}>📞 {patient.patientPhone}</div>
+                          {sanitizePhone(patient.patientPhone) && (
+                            <div style={{ fontSize: '0.74rem', color: '#64748b' }}>📞 {sanitizePhone(patient.patientPhone)}</div>
                           )}
                         </div>
 
@@ -851,7 +905,12 @@ export default function ReceptionDeskView({
               {selectedPatientNotice && (
                 <div style={{ marginTop: '0.5rem', backgroundColor: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: '6px', padding: '0.5rem 0.75rem', fontSize: '0.8rem', color: '#166534', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <span>
-                    ✓ Loaded: <strong>{selectedPatientNotice.name}</strong> • Permanent Ref: <strong>{selectedPatientNotice.refId || 'New'}</strong>
+                    ✓ Loaded Previous Patient: <strong>{selectedPatientNotice.name}</strong> • Permanent Ref: <strong>{selectedPatientNotice.refId || 'New'}</strong>
+                    {selectedPatientNotice.type === 'EXISTING' && selectedPatientNotice.daysAgo > 15 && (
+                      <span style={{ marginLeft: '0.35rem', color: '#b45309', fontWeight: 700 }}>
+                        (Last visit {selectedPatientNotice.daysAgo} days ago — Fee applicable)
+                      </span>
+                    )}
                   </span>
                   <button 
                     type="button" 
@@ -865,7 +924,7 @@ export default function ReceptionDeskView({
             </div>
 
             {/* Check-In Form */}
-            <form onSubmit={handleSubmitCheckin}>
+            <form onSubmit={handleSubmitCheckin} autoComplete="off">
               
               {/* Demographics Grid */}
               <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: '0.75rem', marginBottom: '0.75rem' }}>
@@ -874,18 +933,41 @@ export default function ReceptionDeskView({
                   <input
                     type="text"
                     required
+                    autoComplete="off"
                     placeholder="e.g. Ramesh Kumar"
                     value={formData.patientName}
                     onChange={(e) => setFormData({ ...formData, patientName: e.target.value })}
                     style={{ width: '100%', padding: '0.5rem 0.65rem', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.88rem' }}
                   />
+                  {nameMatchedPreviousPatients.length > 0 && (
+                    <div style={{ marginTop: '0.35rem', padding: '0.38rem 0.55rem', backgroundColor: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '6px', fontSize: '0.74rem', display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
+                      <strong style={{ color: '#1d4ed8' }}>Previous patient match found:</strong>
+                      {nameMatchedPreviousPatients.map((mp, idx) => (
+                        <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.4rem' }}>
+                          <span style={{ color: '#1e293b' }}>
+                            <strong>{mp.patientName}</strong> ({mp.patientAge || '--'} Yrs / {mp.patientGender || 'M'}) • Ref: <strong>{mp.referenceId || '---'}</strong>
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => handleSelectPatient(mp)}
+                            style={{ padding: '0.16rem 0.5rem', fontSize: '0.72rem', fontWeight: 800, backgroundColor: '#2563eb', color: '#ffffff', border: 'none', borderRadius: '4px', cursor: 'pointer', whiteSpace: 'nowrap' }}
+                          >
+                            Load Returning Patient
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
 
                 <div>
                   <label style={{ fontSize: '0.78rem', fontWeight: 700, color: '#334155' }}>Mobile Number (10 Digits)</label>
                   <input
                     type="tel"
-                    placeholder="e.g. 9876543210"
+                    autoComplete="new-password"
+                    name="opd_patient_mobile_phone"
+                    maxLength={15}
+                    placeholder="e.g. 9876543210 (optional)"
                     value={formData.patientPhone}
                     onChange={(e) => setFormData({ ...formData, patientPhone: e.target.value })}
                     style={{ width: '100%', padding: '0.5rem 0.65rem', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.88rem' }}
@@ -944,7 +1026,11 @@ export default function ReceptionDeskView({
                   <div style={{ display: 'inline-flex', borderRadius: '6px', border: '1.5px solid #cbd5e1', overflow: 'hidden' }}>
                     <button
                       type="button"
-                      onClick={() => setFormData(prev => ({ ...prev, patientType: 'NEW', feeStatus: 'PAID', paymentMode: 'CASH', feeAmount: '700' }))}
+                      onClick={() => setFormData(prev => ({
+                        ...prev,
+                        patientType: 'NEW',
+                        ...(prev.feeStatus === 'FREE' ? { feeStatus: 'PAID', paymentMode: prev.paymentMode === 'FREE' ? 'CASH' : prev.paymentMode, feeAmount: '700' } : {})
+                      }))}
                       style={{
                         padding: '0.25rem 0.65rem',
                         fontSize: '0.75rem',
@@ -959,7 +1045,7 @@ export default function ReceptionDeskView({
                     </button>
                     <button
                       type="button"
-                      onClick={() => setFormData(prev => ({ ...prev, patientType: 'FOLLOW_UP', feeStatus: 'FREE', paymentMode: 'CASH', feeAmount: '0' }))}
+                      onClick={() => setFormData(prev => ({ ...prev, patientType: 'FOLLOW_UP' }))}
                       style={{
                         padding: '0.25rem 0.65rem',
                         fontSize: '0.75rem',
@@ -1004,7 +1090,7 @@ export default function ReceptionDeskView({
                     >
                       <option value="PAID">✅ Fees Paid</option>
                       <option value="PENDING">⚠️ Fees Pending (Not Given)</option>
-                      <option value="FREE">🆓 Follow-Up / Free (No Fee)</option>
+                      <option value="FREE">🆓 Free / Waived (No Fee)</option>
                     </select>
                   </div>
 
@@ -1270,7 +1356,7 @@ export default function ReceptionDeskView({
                               {item.patient_name}
                             </div>
                             <div style={{ fontSize: '0.76rem', color: '#64748b' }}>
-                              {item.patient_age} Yrs / {item.patient_gender} {item.patient_phone ? `• 📞 ${item.patient_phone}` : ''}
+                              {item.patient_age} Yrs / {item.patient_gender} {sanitizePhone(item.patient_phone) ? `• 📞 ${sanitizePhone(item.patient_phone)}` : ''}
                             </div>
                           </div>
                         </div>

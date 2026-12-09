@@ -173,6 +173,15 @@ const deduplicatePrescriptions = (list) => {
   });
 };
 
+const sanitizeDisplayPhone = (val) => {
+  if (!val) return '';
+  const trimmed = String(val).trim();
+  const digits = trimmed.replace(/\D/g, '');
+  if (!digits || digits.length < 7) return '';
+  if (/^(\d)\1{6,}$/.test(digits) || digits === '1234567890' || digits === '0123456789') return '';
+  return trimmed;
+};
+
 const cacheOfflinePrescriptionsSafely = (list) => {
   try {
     localStorage.setItem('cached_offline_prescriptions', JSON.stringify(list));
@@ -2461,7 +2470,7 @@ export default function App() {
     setDashboardView('offline-rx');
 
     const patientName = (queuePatient.patient_name || queuePatient.name || '').trim();
-    const patientPhone = (queuePatient.patient_phone || queuePatient.phone || '').trim();
+    const patientPhone = sanitizeDisplayPhone(queuePatient.patient_phone || queuePatient.phone || '');
     const rawRef = queuePatient.reference_id || queuePatient.referenceId || '';
     const cleanRef = String(rawRef).replace(/^ref-?/i, '').trim();
 
@@ -5826,7 +5835,7 @@ export default function App() {
                             const ageVal = qPatient.age || qPatient.patient_age;
                             const ageStr = ageVal ? `${ageVal} Yrs` : '--';
                             const genderStr = qPatient.gender || qPatient.patient_gender || 'Male';
-                            const phoneStr = qPatient.phone || qPatient.patient_phone || '';
+                            const phoneStr = sanitizeDisplayPhone(qPatient.phone || qPatient.patient_phone || '');
                             const rawRef = qPatient.reference_id || qPatient.referenceId || `REF-${220 + tokenNum}/2026`;
                             const refStr = String(rawRef).replace(/^ref-?/i, '');
                             const isFollowUp = (qPatient.patient_type || qPatient.type) === 'FOLLOW_UP';
