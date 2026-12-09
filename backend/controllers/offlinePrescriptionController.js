@@ -364,20 +364,36 @@ export async function createOfflinePrescription(req, res) {
       finalReferenceId = `${maxSerial + 1}/${currentYear}`;
     }
 
+    const parsedAge = parseInt(patientAge, 10);
+    const safePatientAge = Number.isFinite(parsedAge) && parsedAge >= 0 ? parsedAge : 0;
+    const parseSafeDate = (val) => {
+      if (!val) return null;
+      const d = new Date(val);
+      return Number.isNaN(d.getTime()) ? null : d;
+    };
+    const parseIntSafe = (val, fallback) => {
+      const n = parseInt(val, 10);
+      return Number.isFinite(n) ? n : fallback;
+    };
+    const parseFloatSafe = (val, fallback) => {
+      const n = parseFloat(val);
+      return Number.isFinite(n) ? n : fallback;
+    };
+
     const data = {
       doctorId: doctorProfile.id,
       patientName,
-      patientAge: parseInt(patientAge, 10),
+      patientAge: safePatientAge,
       patientGender,
       diagnosis: finalDiagnosis,
       medications: medications || [],
       advice: advice || '',
       requiredTests: requiredTests || '',
-      pageWidth: pageWidth !== undefined ? parseInt(pageWidth, 10) : 800,
-      pageHeight: pageHeight !== undefined ? parseInt(pageHeight, 10) : 1120,
-      fontSize: fontSize !== undefined ? parseFloat(fontSize) : 13,
-      marginSize: marginSize !== undefined ? parseInt(marginSize, 10) : 40,
-      rowSpacing: rowSpacing !== undefined ? parseInt(rowSpacing, 10) : 12,
+      pageWidth: pageWidth !== undefined ? parseIntSafe(pageWidth, 800) : 800,
+      pageHeight: pageHeight !== undefined ? parseIntSafe(pageHeight, 1120) : 1120,
+      fontSize: fontSize !== undefined ? parseFloatSafe(fontSize, 13) : 13,
+      marginSize: marginSize !== undefined ? parseIntSafe(marginSize, 40) : 40,
+      rowSpacing: rowSpacing !== undefined ? parseIntSafe(rowSpacing, 12) : 12,
       useLetterhead: useLetterhead !== undefined ? !!useLetterhead : false,
       referenceId: finalReferenceId,
       patientPhone: patientPhone || null,
@@ -385,8 +401,8 @@ export async function createOfflinePrescription(req, res) {
       bp: bp || null,
       pulse: pulse || null,
       weight: weight || null,
-      followUpDate: followUpDate ? new Date(followUpDate) : null,
-      consultDate: consultDate ? new Date(consultDate) : null,
+      followUpDate: parseSafeDate(followUpDate),
+      consultDate: parseSafeDate(consultDate),
       privateNotes: resolvedPrivateNotes !== undefined ? (resolvedPrivateNotes ? String(resolvedPrivateNotes).trim() : null) : null
     };
 
@@ -570,18 +586,13 @@ export async function createOfflinePrescription(req, res) {
       } catch (e) {}
     }
 
-    if (!prescriptions || prescriptions.length === 0) {
-      prescriptions = inMemoryPrescriptions;
-    }
-
     return res.status(200).json({
       success: true,
       prescription
     });
   } catch (error) {
-    console.warn('Database offline, saving prescription in memory fallback:', error.message);
+    console.error('Database save failed, storing prescription in memory fallback:', error);
     const cleanRef = referenceId ? referenceId.trim() : `REF-${Math.floor(Math.random() * 900 + 100)}/2026`;
-    const cleanRefNum = cleanRef.replace(/^ref-?/i, '').trim();
 
     // In memory fallback, only update if explicit ID was provided
     const existingIndex = id ? inMemoryPrescriptions.findIndex(r => r.id === id) : -1;
@@ -594,22 +605,22 @@ export async function createOfflinePrescription(req, res) {
     const newRx = {
       id: targetId,
       referenceId: cleanRef,
-      patientName: patientName.trim(),
-      patientAge: String(patientAge),
+      patientName: (patientName || '').trim(),
+      patientAge: String(patientAge || ''),
       patientGender,
-      patientPhone: patientPhone ? patientPhone.trim() : null,
-      diagnosis: diagnosis.trim(),
-      chiefComplaints: chiefComplaints ? chiefComplaints.trim() : null,
-      advice: advice ? advice.trim() : null,
-      requiredTests: requiredTests ? requiredTests.trim() : null,
-      bp: bp ? bp.trim() : null,
-      pulse: pulse ? pulse.trim() : null,
-      weight: weight ? weight.trim() : null,
+      patientPhone: patientPhone ? String(patientPhone).trim() : null,
+      diagnosis: String(finalDiagnosis || diagnosis || '').trim(),
+      chiefComplaints: chiefComplaints ? String(chiefComplaints).trim() : null,
+      advice: advice ? String(advice).trim() : null,
+      requiredTests: requiredTests ? String(requiredTests).trim() : null,
+      bp: bp ? String(bp).trim() : null,
+      pulse: pulse ? String(pulse).trim() : null,
+      weight: weight ? String(weight).trim() : null,
       followUpDate: followUpDate ? new Date(followUpDate) : null,
       consultDate: consultDate ? new Date(consultDate) : new Date(),
       medications: medications || [],
-      privateNotes: privateNotes ? String(privateNotes).trim() : '',
-      private_notes: privateNotes ? String(privateNotes).trim() : '',
+      privateNotes: resolvedPrivateNotes ? String(resolvedPrivateNotes).trim() : '',
+      private_notes: resolvedPrivateNotes ? String(resolvedPrivateNotes).trim() : '',
       createdAt: existingCreated,
       updatedAt: new Date().toISOString()
     };
@@ -622,11 +633,12 @@ export async function createOfflinePrescription(req, res) {
 
     // Also mark in-memory queue patient completed
     try {
-      markQueuePatientCompletedInMemory({ referenceId: cleanRef, patientName });
+      markQueuePatientCompletedInMemory({ queueId: queuePatientId, referenceId: cleanRef, patientName, prescriptionId: newRx.id });
     } catch (e) {}
 
     return res.status(200).json({
       success: true,
+      inMemoryFallback: true,
       prescription: newRx
     });
   }
@@ -696,6 +708,12 @@ export async function getOfflinePrescriptions(req, res) {
 
     if (!prescriptions || prescriptions.length === 0) {
       prescriptions = inMemoryPrescriptions;
+    } else {
+      const unsyncedFallback = inMemoryPrescriptions.filter(m => String(m.id || '').startsWith('rx-local-'));
+      if (unsyncedFallback.length > 0) {
+        const dbIds = new Set(prescriptions.map(p => String(p.id)));
+        prescriptions = [...unsyncedFallback.filter(m => !dbIds.has(String(m.id))), ...prescriptions];
+      }
     }
 
     // Always ensure newest first (descending by consultDate/createdAt, then by reference serial)

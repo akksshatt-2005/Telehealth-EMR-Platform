@@ -415,7 +415,7 @@ export async function updateQueueStatus(req, res) {
   await ensureOpdQueueTable();
 
   const { id } = req.params;
-  const { status, feeStatus, paymentMode, feeAmount, patientType } = req.body;
+  const { status, feeStatus, paymentMode, feeAmount, patientType, prescriptionId } = req.body;
 
   try {
     const fields = [];
@@ -441,6 +441,10 @@ export async function updateQueueStatus(req, res) {
     if (patientType !== undefined) {
       fields.push(`"patient_type" = $${idx++}`);
       values.push(patientType);
+    }
+    if (prescriptionId !== undefined) {
+      fields.push(`"prescription_id" = $${idx++}`);
+      values.push(prescriptionId ? String(prescriptionId) : null);
     }
 
     if (fields.length === 0) {
@@ -495,6 +499,7 @@ export async function updateQueueStatus(req, res) {
       if (paymentMode !== undefined) item.payment_mode = paymentMode;
       if (feeAmount !== undefined) item.fee_amount = parseFloat(feeAmount) || item.fee_amount;
       if (patientType !== undefined) item.patient_type = patientType;
+      if (prescriptionId !== undefined) item.prescription_id = prescriptionId;
       try {
         const io = req.app.get('io');
         if (io) {
