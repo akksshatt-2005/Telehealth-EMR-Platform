@@ -14,7 +14,14 @@ const getLocalDateStr = (d = new Date()) => {
 
 const formatPrintDate = (dateStr) => {
   if (!dateStr) return '';
-  const cleanStr = String(dateStr).split('T')[0];
+  const raw = String(dateStr);
+  let cleanStr = raw.split('T')[0];
+  if (raw.includes('T') && !/^\d{4}-\d{2}-\d{2}T00:00:00/.test(raw)) {
+    const parsed = new Date(raw);
+    if (!Number.isNaN(parsed.getTime())) {
+      cleanStr = getLocalDateStr(parsed);
+    }
+  }
   const parts = cleanStr.split('-');
   if (parts.length === 3) {
     const [year, month, day] = parts;
@@ -158,7 +165,7 @@ const deduplicatePrescriptions = (list) => {
     if (idKey) seenIds.add(idKey);
 
     const cleanRef = String(item.referenceId || item.reference_id || '').replace(/^ref-?/i, '').trim().toUpperCase();
-    const consultDay = item.consultDate ? item.consultDate.split('T')[0] : (item.createdAt ? item.createdAt.split('T')[0] : '');
+    const consultDay = getConsultDayKey(item);
     const cleanName = String(item.patientName || '').trim().toLowerCase();
     const cleanDiag = String(item.diagnosis || '').trim().toLowerCase();
 
@@ -183,9 +190,12 @@ const getConsultDayKey = (rx) => {
   const raw = rx?.consultDate || rx?.consult_date || rx?.createdAt || rx?.created_at;
   if (!raw) return '';
   const str = String(raw);
-  if (/^\d{4}-\d{2}-\d{2}/.test(str)) return str.slice(0, 10);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(str) || /^\d{4}-\d{2}-\d{2}T00:00:00/.test(str)) {
+    return str.slice(0, 10);
+  }
   const ts = getSafeTimestamp(raw);
-  return ts ? getLocalDateStr(new Date(ts)) : '';
+  if (ts) return getLocalDateStr(new Date(ts));
+  return /^\d{4}-\d{2}-\d{2}/.test(str) ? str.slice(0, 10) : '';
 };
 
 const comparePrescriptionsNewestFirst = (a, b) => {
@@ -224,18 +234,7 @@ const cacheOfflinePrescriptionsSafely = (list) => {
 
 const isRxOnDate = (rx, targetDayStr) => {
   if (!rx || !targetDayStr) return false;
-  const dateCandidates = [rx.consultDate, rx.consult_date, rx.createdAt, rx.created_at].filter(Boolean);
-  for (const val of dateCandidates) {
-    const rawStr = String(val);
-    if (rawStr.split('T')[0] === targetDayStr) return true;
-    try {
-      const parsed = new Date(val);
-      if (!Number.isNaN(parsed.getTime()) && getLocalDateStr(parsed) === targetDayStr) {
-        return true;
-      }
-    } catch (e) { }
-  }
-  return false;
+  return getConsultDayKey(rx) === targetDayStr;
 };
 
 // Helper to compare two patient names with honorific stripping and individual identity preservation
@@ -283,14 +282,26 @@ const isSamePatientName = (nameA, nameB) => {
   return false;
 };
 
-const findMatchingTodayRxForQueuePatient = (qPatient, rxList, todayStr = getLocalDateStr()) => {
+const findMatchingTodayRxForQueuePatient = (
+  qPatient,
+  rxList,
+  todayStr = getLocalDateStr(),
+  { allowPastLinked = false, queueList = [] } = {}
+) => {
   if (!qPatient || !Array.isArray(rxList)) return null;
   if (qPatient.prescription_id) {
     const direct = rxList.find(rx => String(rx.id) === String(qPatient.prescription_id));
-    if (direct) return direct;
+    if (direct && (allowPastLinked || isRxOnDate(direct, todayStr))) return direct;
   }
   const byQueueId = rxList.find(rx => rx.queuePatientId && String(rx.queuePatientId) === String(qPatient.id));
-  if (byQueueId) return byQueueId;
+  if (byQueueId && (allowPastLinked || isRxOnDate(byQueueId, todayStr))) return byQueueId;
+
+  // Never borrow a prescription already linked to a different queue token
+  const claimedRxIds = new Set(
+    (Array.isArray(queueList) ? queueList : [])
+      .filter(other => other && String(other.id) !== String(qPatient.id) && other.prescription_id)
+      .map(other => String(other.prescription_id))
+  );
 
   const qRef = String(qPatient.reference_id || qPatient.referenceId || '').replace(/^ref-?/i, '').trim().toLowerCase();
   const qName = String(qPatient.patient_name || qPatient.name || '').trim().toLowerCase();
@@ -298,9 +309,13 @@ const findMatchingTodayRxForQueuePatient = (qPatient, rxList, todayStr = getLoca
 
   return rxList.find(rx => {
     if (!isRxOnDate(rx, todayStr)) return false;
+    if (claimedRxIds.has(String(rx.id))) return false;
+    if (rx.queuePatientId && String(rx.queuePatientId) !== String(qPatient.id)) return false;
 
     const rxRef = String(rx.referenceId || rx.reference_id || '').replace(/^ref-?/i, '').trim().toLowerCase();
-    if (qRef && rxRef && qRef === rxRef) return true;
+    if (qRef && rxRef) {
+      return qRef === rxRef;
+    }
 
     const rxName = String(rx.patientName || rx.patient_name || '').trim().toLowerCase();
     const rxPhone = String(rx.patientPhone || rx.patient_phone || '').trim();
@@ -2505,7 +2520,7 @@ export default function App() {
 
     // If a prescription was ALREADY saved for this patient today, load it instead of wiping it!
     const todayStr = getLocalDateStr();
-    const existingTodayRx = findMatchingTodayRxForQueuePatient(queuePatient, offlineRxList, todayStr);
+    const existingTodayRx = findMatchingTodayRxForQueuePatient(queuePatient, offlineRxList, todayStr, { queueList: opdQueue });
 
     if (existingTodayRx) {
       loadOfflinePrescription(existingTodayRx);
@@ -3156,6 +3171,8 @@ export default function App() {
     }
     isSavingOfflineRxRef.current = true;
     setIsSavingOfflineRx(true);
+    let resolvedBody = null;
+    let resolvedIsNewVisit = false;
 
     try {
       // Proactively add any currently typed tempMed to the list (expanding shorthand like BD/OD/101)
@@ -3183,45 +3200,80 @@ export default function App() {
       // When starting fresh from Queue or New Prescription, currentRxId is null so a new distinct prescription is created!
       let currentRxId = selectedOfflineRxId;
 
-      // Identify target queue patient ID to mark as COMPLETED
-      const currentRef = (offlineForm.referenceId || '').replace(/^ref-?/i, '').trim();
-      const currentPatientName = (offlineForm.patientName || '').trim().toLowerCase();
+      // Identify matching patient in today's OPD Queue (both uncompleted tokens and completed tokens linked via View Rx)
+      const currentRef = (offlineForm.referenceId || '').replace(/^ref-?/i, '').trim().toLowerCase();
+      const currentSerial = currentRef.split('/')[0];
+      const currentPatientName = (offlineForm.patientName || '').trim();
+      const isMatchingQueuePatient = (item) => {
+        const itemRef = String(item.reference_id || item.referenceId || '').replace(/^ref-?/i, '').trim().toLowerCase();
+        const itemSerial = itemRef.split('/')[0];
+        const itemName = String(item.patient_name || item.name || '').trim();
+        if (currentRef && itemRef) {
+          return Boolean(
+            currentRef === itemRef ||
+            (currentSerial && itemSerial && currentSerial === itemSerial && isSamePatientName(currentPatientName, itemName))
+          );
+        }
+        return Boolean(
+          currentPatientName &&
+          itemName &&
+          (currentPatientName.toLowerCase() === itemName.toLowerCase() || isSamePatientName(currentPatientName, itemName))
+        );
+      };
+
       const targetQueueId = activeConsultingQueueId || (() => {
         const found = (opdQueue || []).find(item => {
           if (item.status === 'COMPLETED' || item.status === 'CONSULTED') return false;
-          const itemRef = String(item.reference_id || item.referenceId || '').replace(/^ref-?/i, '').trim();
-          const itemName = String(item.patient_name || item.name || '').trim().toLowerCase();
-          return (currentRef && itemRef && currentRef === itemRef) ||
-            (currentPatientName && itemName && currentPatientName === itemName);
+          return isMatchingQueuePatient(item);
         });
         return found ? found.id : null;
       })();
 
-      // If consulting an uncompleted queue patient today while an older-date Rx was loaded,
-      // always save as a brand-new consultation for today instead of overwriting their past visit!
+      const matchingCompletedQueue = !targetQueueId
+        ? (opdQueue || []).find(item =>
+            (item.status === 'COMPLETED' || item.status === 'CONSULTED') &&
+            (
+              (currentRxId && item.prescription_id && String(item.prescription_id) === String(currentRxId)) ||
+              isMatchingQueuePatient(item)
+            )
+          )
+        : null;
+
+      // If consulting a queued patient today while an older-date Rx was loaded,
+      // always save under today's date (create a new Rx unless updating this completed queue token's already-linked Rx).
       const todayStr = getLocalDateStr();
-      const isTodayConsultForQueuedOldRx = Boolean(
-        targetQueueId &&
+      const hasOldConsultLoaded = Boolean(
         currentRxId &&
         originalConsultDate &&
         originalConsultDate !== todayStr &&
         offlineForm.consultDate === originalConsultDate
       );
-      const isNewVisit = Boolean(
+      const isCompletedLinkedOldRx = Boolean(
+        hasOldConsultLoaded &&
+        matchingCompletedQueue &&
+        matchingCompletedQueue.prescription_id &&
+        String(matchingCompletedQueue.prescription_id) === String(currentRxId)
+      );
+      const isTodayConsultForQueuedOldRx = Boolean(
+        hasOldConsultLoaded &&
+        (targetQueueId || (matchingCompletedQueue && !isCompletedLinkedOldRx))
+      );
+      resolvedIsNewVisit = Boolean(
         (currentRxId && (offlineForm.consultDate !== originalConsultDate)) ||
         isTodayConsultForQueuedOldRx
       );
-      const effectiveConsultDate = isTodayConsultForQueuedOldRx
+      const effectiveConsultDate = (isTodayConsultForQueuedOldRx || isCompletedLinkedOldRx)
         ? todayStr
         : (offlineForm.consultDate || todayStr);
+      const effectiveQueueId = targetQueueId || (isCompletedLinkedOldRx ? matchingCompletedQueue.id : undefined);
 
-      const body = {
-        id: isNewVisit ? undefined : (currentRxId || undefined),
+      resolvedBody = {
+        id: resolvedIsNewVisit ? undefined : (currentRxId || undefined),
         ...offlineForm,
         consultDate: effectiveConsultDate,
         medications: currentMeds,
         ...offlineLayout,
-        queuePatientId: targetQueueId || undefined
+        queuePatientId: effectiveQueueId
       };
 
       const response = await fetch(`${API_BASE_URL}/doctor/offline-prescriptions`, {
@@ -3230,7 +3282,7 @@ export default function App() {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${token}`
         },
-        body: JSON.stringify(body)
+        body: JSON.stringify(resolvedBody)
       });
       const data = await response.json().catch(() => ({
         success: false,
@@ -3240,7 +3292,7 @@ export default function App() {
       if (response.ok && data.success) {
         const savedRx = {
           ...data.prescription,
-          queuePatientId: targetQueueId || data.prescription?.queuePatientId || undefined,
+          queuePatientId: effectiveQueueId || data.prescription?.queuePatientId || undefined,
           privateNotes: data.prescription.privateNotes !== undefined
             ? (data.prescription.privateNotes || '')
             : (data.prescription.private_notes !== undefined
@@ -3252,14 +3304,12 @@ export default function App() {
               ? (data.prescription.privateNotes || '')
               : (offlineForm.privateNotes || ''))
         };
-        const savedConsultDay = savedRx.consultDate
-          ? String(savedRx.consultDate).split('T')[0]
-          : (offlineForm.consultDate || getLocalDateStr());
+        const savedConsultDay = getConsultDayKey(savedRx) || effectiveConsultDate || getLocalDateStr();
 
         if (data.inMemoryFallback) {
           alert('Prescription saved in browser & server memory (Database connection was unavailable). Please click Sync once connected.');
         } else {
-          alert(isNewVisit ? 'New follow-up prescription created successfully!' : (currentRxId ? 'Offline prescription updated successfully!' : 'Offline prescription created successfully!'));
+          alert(resolvedIsNewVisit ? 'New follow-up prescription created successfully!' : (currentRxId ? 'Offline prescription updated successfully!' : 'Offline prescription created successfully!'));
         }
         setSelectedOfflineRxId(savedRx.id);
         setOriginalConsultDate(savedConsultDay);
@@ -3274,6 +3324,7 @@ export default function App() {
         setOfflineRxList(prev => {
           const filtered = (Array.isArray(prev) ? prev : []).filter(r => r.id !== savedRx.id);
           const updated = deduplicatePrescriptions([savedRx, ...filtered]);
+          updated.sort(comparePrescriptionsNewestFirst);
           cacheOfflinePrescriptionsSafely(updated);
           return updated;
         });
@@ -3282,24 +3333,10 @@ export default function App() {
         fetchMedicines();
 
         // Mark ONLY the actively consulted patient in OPD Queue as COMPLETED and attach prescription_id
-        const currentRef = (data.prescription?.referenceId || offlineForm.referenceId || '').replace(/^ref-?/i, '').trim();
-        const currentPatientName = (offlineForm.patientName || '').trim().toLowerCase();
-
-        const targetQueueId = activeConsultingQueueId || (() => {
-          const found = (opdQueue || []).find(item => {
-            if (item.status === 'COMPLETED' || item.status === 'CONSULTED') return false;
-            const itemRef = String(item.reference_id || item.referenceId || '').replace(/^ref-?/i, '').trim();
-            const itemName = String(item.patient_name || item.name || '').trim().toLowerCase();
-            return (currentRef && itemRef && currentRef === itemRef) ||
-              (currentPatientName && itemName && currentPatientName === itemName);
-          });
-          return found ? found.id : null;
-        })();
-
-        if (targetQueueId) {
+        if (effectiveQueueId) {
           setOpdQueue(prev => {
             const next = prev.map(item => {
-              return item.id === targetQueueId ? { ...item, status: 'COMPLETED', prescription_id: data.prescription.id } : item;
+              return item.id === effectiveQueueId ? { ...item, status: 'COMPLETED', prescription_id: data.prescription.id } : item;
             });
             try { localStorage.setItem('cached_opd_queue', JSON.stringify(next)); } catch (e) { }
             return next;
@@ -3307,8 +3344,8 @@ export default function App() {
 
           // Notify backend for ONLY this specific queue item (including prescription_id link)
           try {
-            if (!String(targetQueueId).startsWith('local-')) {
-              await fetch(`${API_BASE_URL}/opd/queue/${targetQueueId}/status`, {
+            if (!String(effectiveQueueId).startsWith('local-')) {
+              await fetch(`${API_BASE_URL}/opd/queue/${effectiveQueueId}/status`, {
                 method: 'PATCH',
                 headers: {
                   'Content-Type': 'application/json',
@@ -3329,20 +3366,20 @@ export default function App() {
         return true;
       } else {
         console.warn('Backend save notice, saving locally:', data.message);
-        saveLocalPrescriptionFallback(body, isNewVisit);
-        alert(isNewVisit ? 'New follow-up prescription saved locally!' : 'Prescription saved locally!');
+        saveLocalPrescriptionFallback(resolvedBody, resolvedIsNewVisit);
+        alert(resolvedIsNewVisit ? 'New follow-up prescription saved locally!' : 'Prescription saved locally!');
         return true;
       }
     } catch (err) {
       console.warn('Network error saving prescription, saving locally:', err);
-      const isNewVisit = selectedOfflineRxId && (offlineForm.consultDate !== originalConsultDate);
-      const body = {
-        id: isNewVisit ? undefined : (selectedOfflineRxId || undefined),
+      const fallbackIsNew = resolvedBody ? resolvedIsNewVisit : Boolean(selectedOfflineRxId && (offlineForm.consultDate !== originalConsultDate));
+      const fallbackBody = resolvedBody || {
+        id: fallbackIsNew ? undefined : (selectedOfflineRxId || undefined),
         ...offlineForm,
         ...offlineLayout
       };
-      saveLocalPrescriptionFallback(body, isNewVisit);
-      alert(isNewVisit ? 'New follow-up prescription saved locally!' : 'Prescription saved locally!');
+      saveLocalPrescriptionFallback(fallbackBody, fallbackIsNew);
+      alert(fallbackIsNew ? 'New follow-up prescription saved locally!' : 'Prescription saved locally!');
       return true;
     } finally {
       isSavingOfflineRxRef.current = false;
@@ -5780,7 +5817,7 @@ export default function App() {
                     if (!q) return false;
                     if (q.status === 'COMPLETED' || q.status === 'CONSULTED' || Boolean(q.prescription_id)) return true;
                     // Check if a prescription was created for THIS patient TODAY
-                    return Boolean(findMatchingTodayRxForQueuePatient(q, offlineRxList));
+                    return Boolean(findMatchingTodayRxForQueuePatient(q, offlineRxList, getLocalDateStr(), { queueList }));
                   };
 
                   const waitingCount = queueList.filter(q => !isPatientDone(q)).length;
@@ -5893,8 +5930,8 @@ export default function App() {
                             const payMode = qPatient.payment_mode || qPatient.mode || 'Cash';
                             const isCurrent = activeConsultingQueueId === qPatient.id;
 
-                            // 1. Check if a prescription was saved for THIS patient TODAY
-                            const matchingTodayRx = findMatchingTodayRxForQueuePatient(qPatient, offlineRxList);
+                            // 1. Check if a prescription was saved for THIS patient TODAY (or already linked via prescription_id)
+                            const matchingTodayRx = findMatchingTodayRxForQueuePatient(qPatient, offlineRxList, getLocalDateStr(), { allowPastLinked: true, queueList });
 
                             // A queue patient is done if:
                             // - Their status is explicitly COMPLETED/CONSULTED, OR

@@ -409,6 +409,47 @@ export async function createOfflinePrescription(req, res) {
     let prescription;
     const isUuid = id && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(id));
     let targetRxId = isUuid ? id : null;
+    const cleanQueueUuid = queuePatientId && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(queuePatientId))
+      ? String(queuePatientId)
+      : null;
+
+    // Never overwrite a past-date historical prescription in place when saving a different day's OPD queue visit
+    if (targetRxId && cleanQueueUuid) {
+      try {
+        const [existingRx, queueRows] = await Promise.all([
+          prisma.offlinePrescription.findUnique({
+            where: { id: targetRxId },
+            select: { id: true, consultDate: true, createdAt: true, referenceId: true }
+          }),
+          prisma.$queryRawUnsafe(`
+            SELECT id, status, prescription_id, created_at
+            FROM "opd_queue"
+            WHERE "id" = $1::uuid
+            LIMIT 1;
+          `, cleanQueueUuid)
+        ]);
+        const qRow = queueRows?.[0];
+        if (existingRx && qRow) {
+          const qDay = toIstDayString(qRow.created_at);
+          const existingDay = toVisitDayString(existingRx);
+          if (qDay && existingDay && existingDay !== qDay) {
+            const isAlreadyLinkedToThisQueue =
+              qRow.prescription_id && String(qRow.prescription_id) === String(existingRx.id);
+            if (!isAlreadyLinkedToThisQueue) {
+              targetRxId = null;
+              if (!data.referenceId && existingRx.referenceId) {
+                data.referenceId = existingRx.referenceId;
+              }
+            }
+            if (toVisitDayString({ consultDate: data.consultDate }) !== qDay) {
+              data.consultDate = parseSafeDate(qDay);
+            }
+          }
+        }
+      } catch (queueGuardErr) {
+        console.warn('Queue visit date guard notice:', queueGuardErr.message);
+      }
+    }
 
     // Only update if explicit UUID id was provided; otherwise, create a new distinct prescription
     try {
@@ -551,39 +592,56 @@ export async function createOfflinePrescription(req, res) {
         markQueuePatientCompletedInMemory({ queueId: queuePatientId, prescriptionId: prescription.id });
       } catch (e) {}
     } else if (finalReferenceId || patientName) {
+      const cleanRefExact = finalReferenceId ? finalReferenceId.replace(/^ref-?/i, '').trim() : null;
+      const cleanNameExact = patientName ? patientName.trim() : null;
+      const queueSelectSql = `
+        SELECT "id" FROM "opd_queue"
+        WHERE "status" IN ('WAITING', 'IN_CONSULTATION')
+          AND (created_at AT TIME ZONE 'Asia/Kolkata')::date = (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date
+          AND (
+            ($1::text IS NOT NULL AND LOWER(TRIM(REGEXP_REPLACE(COALESCE("reference_id", ''), '^ref-?', '', 'i'))) = LOWER($1::text))
+            OR (
+              $2::text IS NOT NULL
+              AND LOWER(TRIM("patient_name")) = LOWER($2::text)
+              AND ($1::text IS NULL OR "reference_id" IS NULL OR TRIM("reference_id") = '')
+            )
+          )
+        ORDER BY
+          CASE WHEN $1::text IS NOT NULL AND LOWER(TRIM(REGEXP_REPLACE(COALESCE("reference_id", ''), '^ref-?', '', 'i'))) = LOWER($1::text) THEN 0 ELSE 1 END,
+          "token_number" ASC
+        LIMIT 1
+      `;
       try {
-        const cleanRefPattern = finalReferenceId ? `%${finalReferenceId.replace(/^ref-?/i, '').trim()}%` : '%';
-        const cleanNamePattern = patientName ? `%${patientName.trim()}%` : '%';
-        // Only mark the single earliest WAITING or IN_CONSULTATION token so future follow-up tokens stay waiting
         await prisma.$executeRawUnsafe(`
           UPDATE "opd_queue"
           SET "status" = 'COMPLETED', "updated_at" = NOW(), "prescription_id" = $3
-          WHERE "id" = (
-            SELECT "id" FROM "opd_queue"
-            WHERE "status" IN ('WAITING', 'IN_CONSULTATION')
-              AND ("reference_id" ILIKE $1 OR "patient_name" ILIKE $2)
-            ORDER BY "token_number" ASC
-            LIMIT 1
-          );
-        `, cleanRefPattern, cleanNamePattern, prescription.id);
+          WHERE "id" = (${queueSelectSql});
+        `, cleanRefExact, cleanNameExact, prescription.id);
       } catch (qDbErr) {
         try {
           await prisma.$executeRawUnsafe(`
             UPDATE "opd_queue"
             SET "status" = 'COMPLETED', "updated_at" = NOW()
-            WHERE "id" = (
-              SELECT "id" FROM "opd_queue"
-              WHERE "status" IN ('WAITING', 'IN_CONSULTATION')
-                AND ("reference_id" ILIKE $1 OR "patient_name" ILIKE $2)
-              ORDER BY "token_number" ASC
-              LIMIT 1
-            );
-          `, cleanRefPattern, cleanNamePattern);
+            WHERE "id" = (${queueSelectSql});
+          `, cleanRefExact, cleanNameExact);
         } catch (e2) {}
       }
       try {
         markQueuePatientCompletedInMemory({ referenceId: finalReferenceId, patientName, prescriptionId: prescription.id });
       } catch (e) {}
+    }
+
+    try {
+      const io = req.app.get('io');
+      if (io && (queuePatientId || finalReferenceId || patientName)) {
+        io.emit('opd_queue_updated', {
+          action: 'COMPLETED',
+          queueId: queuePatientId || null,
+          prescriptionId: prescription.id
+        });
+      }
+    } catch (socketErr) {
+      console.warn('Socket emit notice in createOfflinePrescription:', socketErr.message);
     }
 
     return res.status(200).json({
@@ -644,20 +702,116 @@ export async function createOfflinePrescription(req, res) {
   }
 }
 
+const toIstDayString = (val) => {
+  if (!val) return '';
+  const d = val instanceof Date ? val : new Date(val);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+};
+
+const toVisitDayString = (rx) => {
+  const raw = rx?.consultDate || rx?.consult_date || rx?.createdAt || rx?.created_at;
+  if (!raw) return '';
+  const str = raw instanceof Date ? raw.toISOString() : String(raw);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(str) || /^\d{4}-\d{2}-\d{2}T00:00:00/.test(str)) {
+    return str.slice(0, 10);
+  }
+  return toIstDayString(raw);
+};
+
+async function repairQueueLinkedPrescriptionDates(prescriptions) {
+  if (!Array.isArray(prescriptions) || prescriptions.length === 0) return prescriptions;
+  try {
+    const queueRows = await prisma.$queryRawUnsafe(`
+      SELECT id, token_number, patient_name, reference_id, status, prescription_id, created_at, updated_at
+      FROM "opd_queue"
+      WHERE "prescription_id" IS NOT NULL
+         OR "status" IN ('COMPLETED', 'CONSULTED')
+      ORDER BY "created_at" DESC
+      LIMIT 200;
+    `);
+    if (!Array.isArray(queueRows) || queueRows.length === 0) return prescriptions;
+
+    const normalizeRef = (val) => String(val || '').replace(/^ref-?/i, '').trim().toLowerCase();
+    const normalizeName = (val) => String(val || '').trim().toLowerCase().replace(/\s+/g, ' ');
+    const rxById = new Map(prescriptions.map(rx => [String(rx.id), rx]));
+
+    for (const q of queueRows) {
+      const qDay = toIstDayString(q.created_at);
+      if (!qDay) continue;
+
+      const qRef = normalizeRef(q.reference_id);
+      const qName = normalizeName(q.patient_name);
+      const hasOtherRxOnQDay = prescriptions.some(rx => {
+        if (toVisitDayString(rx) !== qDay) return false;
+        const rRef = normalizeRef(rx.referenceId || rx.reference_id);
+        const rName = normalizeName(rx.patientName || rx.patient_name);
+        return (qRef && rRef && qRef === rRef) || (qName && rName && qName === rName);
+      });
+
+      let linkedRx = q.prescription_id ? rxById.get(String(q.prescription_id)) : null;
+
+      if (!linkedRx && !hasOtherRxOnQDay && (q.status === 'COMPLETED' || q.status === 'CONSULTED') && (qRef || qName)) {
+        const qCreatedTs = new Date(q.created_at).getTime();
+        linkedRx = prescriptions.find(rx => {
+          const rRef = normalizeRef(rx.referenceId || rx.reference_id);
+          const rName = normalizeName(rx.patientName || rx.patient_name);
+          const refMatches = Boolean(qRef && rRef && (qRef === rRef || qRef.split('/')[0] === rRef.split('/')[0]));
+          const nameMatches = Boolean(qName && rName && qName === rName);
+          const samePatient = (refMatches && (!qName || !rName || nameMatches)) || (!qRef && nameMatches);
+          const updTs = new Date(rx.updatedAt || rx.updated_at || 0).getTime();
+          return samePatient && toIstDayString(updTs) === qDay && updTs >= qCreatedTs;
+        }) || null;
+      }
+
+      if (!linkedRx) continue;
+
+      const rxConsultDay = toVisitDayString({ consultDate: linkedRx.consultDate || linkedRx.consult_date });
+      const rxCreatedDay = toIstDayString(linkedRx.createdAt || linkedRx.created_at);
+      const rxUpdatedDay = toIstDayString(linkedRx.updatedAt || linkedRx.updated_at);
+      const qUpdatedDay = toIstDayString(q.updated_at);
+      const wasSavedForQueueDay =
+        rxUpdatedDay === qDay ||
+        rxCreatedDay === qDay ||
+        !rxConsultDay ||
+        Boolean(q.prescription_id && qUpdatedDay === qDay);
+
+      if (rxConsultDay !== qDay && wasSavedForQueueDay && (rxCreatedDay === qDay || !hasOtherRxOnQDay)) {
+        const repairedDate = new Date(`${qDay}T00:00:00.000Z`);
+        linkedRx.consultDate = repairedDate;
+        linkedRx.consult_date = repairedDate;
+        try {
+          await prisma.$executeRawUnsafe(`
+            UPDATE "offline_prescriptions"
+            SET "consult_date" = $1
+            WHERE "id" = $2::uuid;
+          `, repairedDate, linkedRx.id);
+          if (!q.prescription_id && q.id) {
+            await prisma.$executeRawUnsafe(`
+              UPDATE "opd_queue"
+              SET "prescription_id" = $1
+              WHERE "id" = $2::uuid AND "prescription_id" IS NULL;
+            `, String(linkedRx.id), q.id);
+          }
+        } catch (updateErr) {
+          console.warn('repairQueueLinkedPrescriptionDates DB update notice:', updateErr.message);
+        }
+      }
+    }
+  } catch (err) {
+    console.warn('repairQueueLinkedPrescriptionDates notice:', err.message);
+  }
+  return prescriptions;
+}
+
 const compareServerPrescriptionsNewestFirst = (a, b) => {
-  const toDay = (rx) => {
-    const raw = rx?.consultDate || rx?.consult_date || rx?.createdAt || rx?.created_at;
-    if (!raw) return '';
-    const d = new Date(raw);
-    return Number.isNaN(d.getTime()) ? '' : d.toISOString().slice(0, 10);
-  };
   const toTs = (val) => {
     if (!val) return 0;
     const t = new Date(val).getTime();
     return Number.isNaN(t) ? 0 : t;
   };
-  const dayA = toDay(a);
-  const dayB = toDay(b);
+  const dayA = toVisitDayString(a);
+  const dayB = toVisitDayString(b);
   if (dayA !== dayB) return dayB.localeCompare(dayA);
   const timeA = toTs(a?.updatedAt || a?.updated_at || a?.createdAt || a?.created_at);
   const timeB = toTs(b?.updatedAt || b?.updated_at || b?.createdAt || b?.created_at);
@@ -738,6 +892,8 @@ export async function getOfflinePrescriptions(req, res) {
         prescriptions = [...unsyncedFallback.filter(m => !dbIds.has(String(m.id))), ...prescriptions];
       }
     }
+
+    await repairQueueLinkedPrescriptionDates(prescriptions);
 
     // Always ensure newest first (descending by consultDate day, then updatedAt/createdAt, then reference serial)
     prescriptions.sort(compareServerPrescriptionsNewestFirst);

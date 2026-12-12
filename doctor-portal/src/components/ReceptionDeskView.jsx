@@ -38,6 +38,7 @@ export default function ReceptionDeskView({
   const [isSearching, setIsSearching] = useState(false);
   const [selectedPatientNotice, setSelectedPatientNotice] = useState(null);
   const [submitting, setSubmitting] = useState(false);
+  const isSubmittingRef = useRef(false);
   const [successMessage, setSuccessMessage] = useState(null);
   const [errorMessage, setErrorMessage] = useState(null);
 
@@ -364,6 +365,7 @@ export default function ReceptionDeskView({
   // Submit Check-in Form
   const handleSubmitCheckin = async (e) => {
     e.preventDefault();
+    if (isSubmittingRef.current) return;
     setErrorMessage(null);
     setSuccessMessage(null);
 
@@ -377,8 +379,6 @@ export default function ReceptionDeskView({
       return;
     }
 
-    setSubmitting(true);
-
     // Split names if multiple entered (comma, 'and', '&', ';')
     const parsePatientNames = (input) => {
       if (!input) return [];
@@ -390,16 +390,45 @@ export default function ReceptionDeskView({
     const patientNames = parsePatientNames(formData.patientName);
     if (patientNames.length === 0) {
       setErrorMessage('Please enter a patient name.');
-      setSubmitting(false);
       return;
     }
+
+    // Prevent accidental double check-in of a patient already Waiting or In Consultation today
+    const cleanedFormPhone = sanitizePhone(formData.patientPhone);
+    const cleanedFormRef = String(formData.referenceId || '').replace(/^ref-?/i, '').trim().toLowerCase();
+    const formAgeNum = parseInt(formData.patientAge, 10);
+    const formGenderLower = String(formData.patientGender || 'Male').toLowerCase();
+    for (const name of patientNames) {
+      const existingActive = todayQueue.find(q => {
+        if (!q || (q.status !== 'WAITING' && q.status !== 'IN_CONSULTATION')) return false;
+        const qName = String(q.patient_name || '').trim().toLowerCase();
+        const qPhone = sanitizePhone(q.patient_phone || q.phone || '');
+        const qRef = String(q.reference_id || q.referenceId || '').replace(/^ref-?/i, '').trim().toLowerCase();
+        const qAge = parseInt(q.patient_age || q.age, 10);
+        const qGender = String(q.patient_gender || q.gender || 'Male').toLowerCase();
+        if (cleanedFormRef && qRef && cleanedFormRef === qRef) return true;
+        return (
+          qName === name.trim().toLowerCase() &&
+          qAge === formAgeNum &&
+          qGender === formGenderLower &&
+          qPhone === cleanedFormPhone
+        );
+      });
+      if (existingActive) {
+        setErrorMessage(`⚠️ ${existingActive.patient_name} is already checked in as Token #${existingActive.token_number} (Ref: ${existingActive.reference_id || '---'}). Duplicate token blocked.`);
+        return;
+      }
+    }
+
+    isSubmittingRef.current = true;
+    setSubmitting(true);
 
     try {
       let currentToken = token;
       const created = [];
+      let deduplicatedNotice = null;
 
       for (const name of patientNames) {
-        const cleanedFormPhone = sanitizePhone(formData.patientPhone);
         const resolvedType = (formData.referenceId && formData.referenceId.trim()) ? 'FOLLOW_UP' : formData.patientType;
         const payload = {
           ...formData,
@@ -444,8 +473,11 @@ export default function ReceptionDeskView({
           }
         }
 
-        if (data.success) {
+        if (data.success && data.item) {
           created.push(data.item);
+          if (data.deduplicated) {
+            deduplicatedNotice = data.message;
+          }
         } else {
           console.error('Checkin failed for', name, data.message);
         }
@@ -471,8 +503,13 @@ export default function ReceptionDeskView({
       };
 
       if (created.length) {
-        setSuccessMessage(`✅ ${created.length} patient(s) checked in successfully!`);
-        if (setOpdQueue) setOpdQueue(prev => [...prev, ...created]);
+        setSuccessMessage(deduplicatedNotice ? `ℹ️ ${deduplicatedNotice}` : `✅ ${created.length} patient(s) checked in successfully!`);
+        if (setOpdQueue) {
+          setOpdQueue(prev => {
+            const existingIds = new Set(created.map(c => c.id));
+            return [...prev.filter(p => !existingIds.has(p.id)), ...created];
+          });
+        }
         setFormData(resetForm);
         setSearchQuery('');
         setSelectedPatientNotice(null);
@@ -565,6 +602,7 @@ export default function ReceptionDeskView({
       setSelectedPatientNotice(null);
       fetchOpdQueue();
     } finally {
+      isSubmittingRef.current = false;
       setSubmitting(false);
     }
   };

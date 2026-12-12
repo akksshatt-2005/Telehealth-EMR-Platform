@@ -38,7 +38,10 @@ export function markQueuePatientCompletedInMemory({ queueId, referenceId, patien
     if (!queueId && !matchedOne && (item.status === 'WAITING' || item.status === 'IN_CONSULTATION')) {
       const itemRef = String(item.reference_id || item.referenceId || '').replace(/^ref-?/i, '').trim().toLowerCase();
       const itemName = String(item.patient_name || item.name || '').trim().toLowerCase();
-      if ((refClean && itemRef && refClean === itemRef) || (nameClean && itemName && nameClean === itemName)) {
+      const matched = (refClean && itemRef)
+        ? (refClean === itemRef)
+        : (nameClean && itemName && nameClean === itemName);
+      if (matched) {
         matchedOne = true;
         updatedItem = { ...item, status: 'COMPLETED', prescription_id: prescriptionId || item.prescription_id };
         return updatedItem;
@@ -155,6 +158,42 @@ export async function checkInPatient(req, res) {
   try {
     let finalPatientType = patientType === 'FOLLOW_UP' ? 'FOLLOW_UP' : 'NEW';
     const cleanPhone = !isPlaceholderPhone(patientPhone) ? String(patientPhone).trim() : null;
+    const cleanRefInput = referenceId ? String(referenceId).trim() : null;
+
+    // Prevent accidental double check-in of the exact same patient who is already WAITING/IN_CONSULTATION today
+    // or was just checked in within the last 120 seconds.
+    try {
+      const duplicateRows = await prisma.$queryRawUnsafe(`
+        SELECT * FROM "opd_queue"
+        WHERE (created_at AT TIME ZONE 'Asia/Kolkata')::date = (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date
+          AND LOWER(TRIM("patient_name")) = LOWER(TRIM($1))
+          AND "patient_age" = $2
+          AND LOWER(COALESCE("patient_gender", '')) = LOWER(COALESCE($3, ''))
+          AND (
+            ($4::text IS NOT NULL AND LOWER(COALESCE("patient_phone", '')) = LOWER($4::text))
+            OR ($4::text IS NULL AND "patient_phone" IS NULL)
+            OR ($5::text IS NOT NULL AND LOWER(COALESCE("reference_id", '')) = LOWER($5::text))
+          )
+          AND (
+            "status" IN ('WAITING', 'IN_CONSULTATION')
+            OR "created_at" >= (CURRENT_TIMESTAMP - INTERVAL '120 seconds')
+          )
+        ORDER BY "created_at" DESC
+        LIMIT 1;
+      `, patientName.trim(), ageNum, patientGender || 'Male', cleanPhone, cleanRefInput);
+
+      if (duplicateRows && duplicateRows.length > 0) {
+        const existingDuplicate = duplicateRows[0];
+        return res.status(200).json({
+          success: true,
+          deduplicated: true,
+          message: `${patientName.trim()} is already checked in today as Token #${existingDuplicate.token_number} (Ref: ${existingDuplicate.reference_id}).`,
+          item: existingDuplicate
+        });
+      }
+    } catch (dupErr) {
+      console.warn('Duplicate check-in guard notice:', dupErr.message);
+    }
 
     // If checking in with an existing Reference ID from previous prescriptions, treat as FOLLOW_UP
     // even when paying consultation fees after a long gap.
@@ -286,6 +325,28 @@ export async function checkInPatient(req, res) {
     });
   } catch (error) {
     console.warn('Database offline, storing checkin in memory queue fallback:', error.message);
+    const todayDay = new Date().toISOString().split('T')[0];
+    const cleanFallbackPhone = !isPlaceholderPhone(patientPhone) ? String(patientPhone).trim() : null;
+    const existingMemDup = inMemoryOpdQueue.find(item => {
+      const itemDay = item.created_at ? new Date(item.created_at).toISOString().split('T')[0] : '';
+      if (itemDay !== todayDay) return false;
+      const samePerson =
+        String(item.patient_name || '').trim().toLowerCase() === patientName.trim().toLowerCase() &&
+        parseInt(item.patient_age, 10) === parseInt(patientAge, 10) &&
+        String(item.patient_gender || '').toLowerCase() === String(patientGender || 'Male').toLowerCase() &&
+        (String(item.patient_phone || '') === String(cleanFallbackPhone || ''));
+      if (!samePerson) return false;
+      const isRecent = item.created_at && (Date.now() - new Date(item.created_at).getTime()) < 120000;
+      return item.status === 'WAITING' || item.status === 'IN_CONSULTATION' || isRecent;
+    });
+    if (existingMemDup) {
+      return res.status(200).json({
+        success: true,
+        deduplicated: true,
+        message: `${patientName.trim()} is already checked in today as Token #${existingMemDup.token_number}.`,
+        item: existingMemDup
+      });
+    }
     const todayTokenNum = inMemoryOpdQueue.length + 1;
     const currentYear = new Date().getFullYear();
     const finalRef = referenceId ? referenceId.trim() : `${220 + todayTokenNum}/${currentYear}`;
