@@ -190,7 +190,7 @@ export async function verifyOtp(req, res, next) {
 export async function loginDoctor(req, res, next) {
   const { email, password } = req.body;
 
-  if (!email || !password) {
+  if (typeof email !== 'string' || !email.trim() || typeof password !== 'string' || !password) {
     return res.status(400).json({
       success: false,
       message: 'Please provide both email and password.'
@@ -200,34 +200,33 @@ export async function loginDoctor(req, res, next) {
   try {
     const cleanEmail = email.trim().toLowerCase();
     const demoLogin = process.env.NODE_ENV === 'development' && process.env.ENABLE_DEMO_LOGIN === 'true';
+    const deskEmail = process.env.RECEPTION_EMAIL?.trim().toLowerCase();
+    const configuredDesk = deskEmail && cleanEmail === deskEmail;
+    const demoDesk = !deskEmail && demoLogin &&
+      ['reception@neuroharmony.in', 'reception'].includes(cleanEmail) && password === 'reception123';
 
-    // Check for Front Desk / Receptionist staff login
-    if (demoLogin && (cleanEmail === 'reception@neuroharmony.in' || cleanEmail === 'reception')) {
-      if (password === 'reception123' || password === 'reception') {
-        const secret = process.env.JWT_ACCESS_SECRET || 'jwt_access_secret_neuro_harmony';
-        const token = jwt.sign(
-          {
-            id: 'a0000000-0000-4000-8000-000000000001',
-            email: 'reception@neuroharmony.in',
-            role: 'DOCTOR' // Authorize as DOCTOR at JWT level so all server middleware versions accept OPD check-ins
-          },
-          secret,
-          { expiresIn: '24h' }
-        );
-        return res.status(200).json({
-          success: true,
-          token,
-          user: {
-            id: 'a0000000-0000-4000-8000-000000000001',
-            name: 'Front Desk / Reception',
-            email: 'reception@neuroharmony.in',
-            role: 'RECEPTIONIST'
-          }
-        });
+    if (configuredDesk || demoDesk) {
+      const secret = process.env.JWT_ACCESS_SECRET;
+      const hash = process.env.RECEPTION_PASSWORD_HASH;
+      if (configuredDesk && (!hash || !secret || secret.length < 32 ||
+          secret === 'your_jwt_access_token_secret_minimum_32_characters' ||
+          secret === 'jwt_access_secret_neuro_harmony')) {
+        return res.status(503).json({ success: false, message: 'Reception login is not configured.' });
       }
+      if (configuredDesk && (Buffer.byteLength(password) > 72 || !(await bcrypt.compare(password, hash)))) {
+        return res.status(401).json({ success: false, message: 'Invalid email or password.' });
+      }
+      const user = {
+        id: 'a0000000-0000-4000-8000-000000000001',
+        name: 'Front Desk / Reception',
+        email: deskEmail || 'reception@neuroharmony.in',
+        role: 'RECEPTIONIST'
+      };
+      const token = jwt.sign({ id: user.id, email: user.email, role: user.role },
+        secret || 'jwt_access_secret_neuro_harmony', { expiresIn: '8h' });
+      return res.status(200).json({ success: true, token, user });
     }
 
-    // Check for Doctor login credentials
     if (demoLogin && (cleanEmail === 'doctor@neuroharmony.in' || cleanEmail === 'doctor')) {
       if (password === 'doctor123' || password === 'doctor') {
         let doctorUser = null;
