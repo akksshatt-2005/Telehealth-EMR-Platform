@@ -169,6 +169,10 @@ doctor-appointment-website/
 
 ### 🔐 Demo Credentials
 
+Demo sign-in requires both `NODE_ENV=development` and `ENABLE_DEMO_LOGIN=true` on the backend. Use synthetic records only. For normal sign-in, provision individual database accounts with bcrypt password hashes. Review [deployment checks](REVIEW.md) before upgrading.
+
+Set `VITE_API_URL` for both web builds and `VITE_DOCTOR_PORTAL_URL` for the patient portal. Local defaults use API port 5000 and doctor port 4000.
+
 | Role | Email / Identifier | Password | Access Level |
 | :--- | :--- | :--- | :--- |
 | **Front Desk / Reception** | `reception@neuroharmony.in` | `reception123` | Patient Check-in, Token Dispatch, Vitals Triage & Cash Register |
@@ -197,7 +201,7 @@ npm run prisma:seed
 
 # Start backend server
 npm run dev
-# Server running at http://localhost:5001
+# Server running at http://localhost:5000
 ```
 
 ---

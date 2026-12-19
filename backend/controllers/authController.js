@@ -199,9 +199,10 @@ export async function loginDoctor(req, res, next) {
 
   try {
     const cleanEmail = email.trim().toLowerCase();
+    const demoLogin = process.env.NODE_ENV === 'development' && process.env.ENABLE_DEMO_LOGIN === 'true';
 
     // Check for Front Desk / Receptionist staff login
-    if (cleanEmail === 'reception@neuroharmony.in' || cleanEmail === 'reception') {
+    if (demoLogin && (cleanEmail === 'reception@neuroharmony.in' || cleanEmail === 'reception')) {
       if (password === 'reception123' || password === 'reception') {
         const secret = process.env.JWT_ACCESS_SECRET || 'jwt_access_secret_neuro_harmony';
         const token = jwt.sign(
@@ -227,7 +228,7 @@ export async function loginDoctor(req, res, next) {
     }
 
     // Check for Doctor login credentials
-    if (cleanEmail === 'doctor@neuroharmony.in' || cleanEmail === 'doctor') {
+    if (demoLogin && (cleanEmail === 'doctor@neuroharmony.in' || cleanEmail === 'doctor')) {
       if (password === 'doctor123' || password === 'doctor') {
         let doctorUser = null;
         try {
@@ -269,7 +270,7 @@ export async function loginDoctor(req, res, next) {
       });
     } catch (dbErr) {
       console.warn('Prisma database lookup notice:', dbErr.message);
-      if (cleanEmail.includes('doctor') && (password === 'doctor123' || password === 'doctor')) {
+      if (demoLogin && cleanEmail.includes('doctor') && (password === 'doctor123' || password === 'doctor')) {
         const secret = process.env.JWT_ACCESS_SECRET || 'jwt_access_secret_neuro_harmony';
         const doctorId = 'd8cc3415-85ca-47c2-90b7-4c1a3b08a127';
         const token = jwt.sign(
@@ -285,7 +286,7 @@ export async function loginDoctor(req, res, next) {
       }
       return res.status(500).json({
         success: false,
-        message: 'Database is offline or configuring. Please try again with standard credentials.'
+        message: 'Sign-in is temporarily unavailable.'
       });
     }
 

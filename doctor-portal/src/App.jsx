@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { io } from 'socket.io-client';
-import ReceptionDeskView from './components/ReceptionDeskView';
+const ReceptionDeskView = React.lazy(() => import('./components/ReceptionDeskView'));
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5001';
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 const API_BASE_URL = `${API_URL}/api/v1`;
 
 const getLocalDateStr = (d = new Date()) => {
@@ -899,32 +899,9 @@ export default function App() {
     }
   ];
 
-  const [opdQueue, setOpdQueue] = useState(() => {
-    try {
-      const todayStr = getLocalDateStr();
-      const saved = localStorage.getItem('cached_opd_queue');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          const filtered = parsed.filter(item => {
-            if (!item.created_at) return false;
-            try {
-              return getLocalDateStr(new Date(item.created_at)) === todayStr;
-            } catch (e) {
-              return false;
-            }
-          });
-          if (filtered.length > 0) {
-            const cleaned = deduplicateQueue(filtered).filter(p => !String(p.id).startsWith('local-queue-') || p.token_number > 6);
-            return cleaned.slice(0, 20);
-          }
-        }
-      }
-      return [];
-    } catch (e) {
-      return [];
-    }
-  });
+  const [opdQueue, setOpdQueue] = useState([]);
+  const [queueError, setQueueError] = useState('');
+  const queueRequest = useRef(0);
   const [loadingOpdQueue, setLoadingOpdQueue] = useState(false);
   const [activeConsultingQueueId, setActiveConsultingQueueId] = useState(null);
 
@@ -1118,7 +1095,7 @@ export default function App() {
               setQueueNavToast(`🛎️ Front Desk Alert: ${latest.patient_name || 'New patient'} added to Queue to consult!`);
               setTimeout(() => setQueueNavToast(null), 4500);
             }
-            setOpdQueue(todayOnly);
+            // Socket events and polling reconcile queue state with the server.
           }
         } catch (err) { }
       }
@@ -2394,118 +2371,28 @@ export default function App() {
 
   // Fetch Today's OPD Queue from front desk
   const fetchOpdQueue = async () => {
-    let activeToken = token;
-    const todayStr = getLocalDateStr();
+    const request = ++queueRequest.current;
+    setLoadingOpdQueue(true);
     try {
-      setLoadingOpdQueue(true);
-      let res = await fetch(`${API_BASE_URL}/opd/queue?date=${todayStr}`, {
-        headers: { 'Authorization': `Bearer ${activeToken}` }
+      // Let PostgreSQL select today's visits in the clinic time zone.
+      const res = await fetch(`${API_BASE_URL}/opd/queue`, {
+        headers: { Authorization: `Bearer ${token}` }
       });
-      let data = await res.json();
-
-      // If token expired, invalid, or forbidden, auto re-authenticate with doctor credentials and retry
-      if (!data.success && (res.status === 401 || res.status === 403 || data.message?.includes('Forbidden') || data.message?.includes('token'))) {
-        try {
-          const authRes = await fetch(`${API_BASE_URL}/auth/doctor/login`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ email: 'doctor@neuroharmony.in', password: 'doctor123' })
-          });
-          const authData = await authRes.json();
-          if (authData.success && authData.token) {
-            activeToken = authData.token;
-            setToken(activeToken);
-            localStorage.setItem('doc_token', activeToken);
-            res = await fetch(`${API_BASE_URL}/opd/queue?date=${todayStr}`, {
-              headers: { 'Authorization': `Bearer ${activeToken}` }
-            });
-            data = await res.json();
-          }
-        } catch (e) {
-          console.warn('Doctor auto-reauth notice:', e);
-        }
-      }
-
-      if (data.success && Array.isArray(data.queue)) {
-        // Only keep items from today
-        const serverTodayItems = data.queue.filter(item => {
-          if (!item.created_at) return false;
-          try {
-            return getLocalDateStr(new Date(item.created_at)) === todayStr;
-          } catch (e) {
-            return false;
-          }
-        });
-
-        // Merge server queue with any local pending items created today
-        let merged = [...serverTodayItems];
-        try {
-          const saved = localStorage.getItem('cached_opd_queue');
-          if (saved) {
-            const localList = JSON.parse(saved);
-            if (Array.isArray(localList)) {
-              localList.forEach(localItem => {
-                if (String(localItem.id).startsWith('local-') && localItem.status !== 'COMPLETED') {
-                  const localDate = localItem.created_at ? getLocalDateStr(new Date(localItem.created_at)) : todayStr;
-                  if (localDate === todayStr) {
-                    const alreadyIn = merged.some(m => m.id === localItem.id || (m.patient_name === localItem.patient_name && m.token_number === localItem.token_number));
-                    if (!alreadyIn) {
-                      merged.push(localItem);
-                    }
-                  }
-                }
-              });
-            }
-          }
-        } catch (e) { }
-
-        merged.sort((a, b) => (a.token_number || 0) - (b.token_number || 0));
-        setOpdQueue(merged);
-        try {
-          localStorage.setItem('cached_opd_queue', JSON.stringify(merged));
-        } catch (e) { }
-      } else {
-        // Fallback to local cache if server is offline or returned error
-        try {
-          const saved = localStorage.getItem('cached_opd_queue');
-          if (saved) {
-            const parsed = JSON.parse(saved);
-            const todayOnly = Array.isArray(parsed) ? parsed.filter(item => {
-              if (!item.created_at) return false;
-              try {
-                return getLocalDateStr(new Date(item.created_at)) === todayStr;
-              } catch (e) {
-                return false;
-              }
-            }).map(p => {
-              if (p.token_number > 6 && (p.patient_type === 'FOLLOW_UP' || p.type === 'FOLLOW_UP') && p.status === 'COMPLETED') {
-                return { ...p, status: 'WAITING' };
-              }
-              return p;
-            }) : [];
-            setOpdQueue(todayOnly);
-          }
-        } catch (e) { }
-      }
-    } catch (err) {
-      console.warn('fetchOpdQueue notice:', err.message);
+      const data = await res.json();
+      if (request !== queueRequest.current) return;
+      if (!res.ok || !data.success || !Array.isArray(data.queue)) throw new Error();
+      const visits = data.queue.sort((a, b) => a.token_number - b.token_number);
+      setOpdQueue(visits);
+      setQueueError('');
       try {
-        const saved = localStorage.getItem('cached_opd_queue');
-        if (saved) {
-          const parsed = JSON.parse(saved);
-          const todayOnly = Array.isArray(parsed) ? parsed.filter(item => {
-            if (!item.created_at) return false;
-            try {
-              return getLocalDateStr(new Date(item.created_at)) === todayStr;
-            } catch (e) {
-              return false;
-            }
-          }) : [];
-          setOpdQueue(todayOnly);
-        }
-      } catch (e) { }
+        localStorage.setItem('cached_opd_queue', JSON.stringify(visits));
+      } catch { /* Storage may be disabled. */ }
+    } catch {
+      if (request === queueRequest.current) {
+        setQueueError('Queue refresh failed. Visits and totals may be out of date.');
+      }
     } finally {
-      setLoadingOpdQueue(false);
+      if (request === queueRequest.current) setLoadingOpdQueue(false);
     }
   };
 
@@ -4248,6 +4135,7 @@ export default function App() {
 
     return () => {
       clearInterval(queuePollInterval);
+      queueRequest.current++;
       socketInstance.disconnect();
     };
   }, [token]);
@@ -4562,63 +4450,9 @@ export default function App() {
         localStorage.setItem('doc_user', JSON.stringify(data.user));
         return;
       } else {
-        // If server reported a database configuration issue, gracefully use local session fallback
-        const cleanEmail = email.trim().toLowerCase();
-        const isDoc = (cleanEmail === 'doctor@neuroharmony.in' || cleanEmail === 'doctor' || loginRole === 'DOCTOR') && (password === 'doctor123' || password === 'doctor' || !password.trim());
-        const isRec = (cleanEmail === 'reception@neuroharmony.in' || cleanEmail === 'reception' || loginRole === 'RECEPTIONIST') && (password === 'reception123' || password === 'reception' || !password.trim());
-
-        if (isDoc || isRec) {
-          const dummyUser = {
-            id: isRec ? 'a0000000-0000-4000-8000-000000000001' : 'd8cc3415-85ca-47c2-90b7-4c1a3b08a127',
-            name: isRec ? 'Front Desk / Reception' : 'Dr. Priyadarshi Srivastava',
-            email: email || (isRec ? 'reception@neuroharmony.in' : 'doctor@neuroharmony.in'),
-            role: isRec ? 'RECEPTIONIST' : 'DOCTOR'
-          };
-          const dummyToken = isRec ? 'local-reception-token' : 'local-preview-token';
-          setToken(dummyToken);
-          setUser(dummyUser);
-          localStorage.setItem('doc_token', dummyToken);
-          localStorage.setItem('doc_user', JSON.stringify(dummyUser));
-          return;
-        }
-
         setLoginError(data.message || 'Invalid email or password.');
       }
     } catch (err) {
-      // Local fallback for doctor and receptionist login if backend is not running locally
-      const cleanEmail = email.trim().toLowerCase();
-      if (cleanEmail === 'reception@neuroharmony.in' || cleanEmail === 'reception' || loginRole === 'RECEPTIONIST') {
-        const dummyUser = {
-          id: 'a0000000-0000-4000-8000-000000000001',
-          name: 'Front Desk / Reception',
-          email: email || 'reception@neuroharmony.in',
-          role: 'RECEPTIONIST'
-        };
-        const dummyToken = 'local-reception-token';
-        setToken(dummyToken);
-        setUser(dummyUser);
-        localStorage.setItem('doc_token', dummyToken);
-        localStorage.setItem('doc_user', JSON.stringify(dummyUser));
-        return;
-      }
-
-
-      const isDoctorCreds = (cleanEmail === 'doctor@neuroharmony.in' || !cleanEmail) && (password === 'doctor123' || !password.trim());
-      if (isDoctorCreds || cleanEmail.includes('doctor') || loginRole === 'DOCTOR') {
-        const dummyUser = {
-          id: 'd8cc3415-85ca-47c2-90b7-4c1a3b08a127',
-          name: 'Dr. Priyadarshi Srivastava',
-          email: email || 'doctor@neuroharmony.in',
-          role: 'DOCTOR'
-        };
-        const dummyToken = 'local-preview-token';
-        setToken(dummyToken);
-        setUser(dummyUser);
-        localStorage.setItem('doc_token', dummyToken);
-        localStorage.setItem('doc_user', JSON.stringify(dummyUser));
-        return;
-      }
-
       setLoginError('Error connecting to backend server. Please check your network and try again.');
       console.error(err);
     } finally {
@@ -4628,6 +4462,9 @@ export default function App() {
 
   // Handle logout
   const handleLogout = () => {
+    queueRequest.current++;
+    setOpdQueue([]);
+    setQueueError('');
     setToken('');
     setUser(null);
     localStorage.removeItem('doc_token');
@@ -4806,14 +4643,14 @@ export default function App() {
           <div style={{ display: 'flex', borderRadius: '8px', backgroundColor: '#f1f5f9', padding: '4px', marginBottom: '1.5rem', border: '1px solid #cbd5e1' }}>
             <button
               type="button"
-              onClick={() => { setLoginRole('DOCTOR'); setEmail('doctor@neuroharmony.in'); setPassword('doctor123'); setLoginError(''); }}
+              onClick={() => { setLoginRole('DOCTOR'); setEmail('doctor@neuroharmony.in'); setPassword(''); setLoginError(''); }}
               style={{ flex: 1, padding: '0.6rem 0.5rem', border: 'none', borderRadius: '6px', fontWeight: 800, fontSize: '0.85rem', backgroundColor: loginRole === 'DOCTOR' ? '#0f766e' : 'transparent', color: loginRole === 'DOCTOR' ? '#ffffff' : '#64748b', cursor: 'pointer', transition: 'all 0.2s', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem' }}
             >
               <span>🩺</span> Doctor Login
             </button>
             <button
               type="button"
-              onClick={() => { setLoginRole('RECEPTIONIST'); setEmail('reception@neuroharmony.in'); setPassword('reception123'); setLoginError(''); }}
+              onClick={() => { setLoginRole('RECEPTIONIST'); setEmail('reception@neuroharmony.in'); setPassword(''); setLoginError(''); }}
               style={{ flex: 1, padding: '0.6rem 0.5rem', border: 'none', borderRadius: '6px', fontWeight: 800, fontSize: '0.85rem', backgroundColor: loginRole === 'RECEPTIONIST' ? '#0f766e' : 'transparent', color: loginRole === 'RECEPTIONIST' ? '#ffffff' : '#64748b', cursor: 'pointer', transition: 'all 0.2s', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem' }}
             >
               <span>🏢</span> Front Desk / Reception
@@ -4863,19 +4700,20 @@ export default function App() {
   // RECEPTIONIST FRONT DESK PORTAL
   if (user?.role === 'RECEPTIONIST') {
     return (
-      <ReceptionDeskView
-        user={user}
-        token={token}
-        API_BASE_URL={API_BASE_URL}
-        handleLogout={handleLogout}
-        opdQueue={opdQueue}
-        setOpdQueue={setOpdQueue}
-        fetchOpdQueue={fetchOpdQueue}
-        loadingOpdQueue={loadingOpdQueue}
-        offlineRxList={offlineRxList}
-        fetchOfflinePrescriptions={fetchOfflinePrescriptions}
-        formatPrintDate={formatPrintDate}
-      />
+      <React.Suspense fallback={<p role="status">Loading reception desk…</p>}>
+        <ReceptionDeskView
+          user={user}
+          token={token}
+          API_BASE_URL={API_BASE_URL}
+          handleLogout={handleLogout}
+          opdQueue={opdQueue}
+          setOpdQueue={setOpdQueue}
+          fetchOpdQueue={fetchOpdQueue}
+          loadingOpdQueue={loadingOpdQueue}
+          offlineRxList={offlineRxList}
+          queueError={queueError}
+        />
+      </React.Suspense>
     );
   }
 

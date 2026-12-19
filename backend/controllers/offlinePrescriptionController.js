@@ -1,6 +1,5 @@
 import 'dotenv/config';
 import { PrismaClient } from '@prisma/client';
-import { markQueuePatientCompletedInMemory } from './opdQueueController.js';
 
 const prisma = new PrismaClient();
 
@@ -588,9 +587,6 @@ export async function createOfflinePrescription(req, res) {
           } catch (e) {}
         }
       }
-      try {
-        markQueuePatientCompletedInMemory({ queueId: queuePatientId, prescriptionId: prescription.id });
-      } catch (e) {}
     } else if (finalReferenceId || patientName) {
       const cleanRefExact = finalReferenceId ? finalReferenceId.replace(/^ref-?/i, '').trim() : null;
       const cleanNameExact = patientName ? patientName.trim() : null;
@@ -626,9 +622,6 @@ export async function createOfflinePrescription(req, res) {
           `, cleanRefExact, cleanNameExact);
         } catch (e2) {}
       }
-      try {
-        markQueuePatientCompletedInMemory({ referenceId: finalReferenceId, patientName, prescriptionId: prescription.id });
-      } catch (e) {}
     }
 
     try {
@@ -689,10 +682,6 @@ export async function createOfflinePrescription(req, res) {
       inMemoryPrescriptions = [newRx, ...inMemoryPrescriptions.filter(r => r.id !== newRx.id)];
     }
 
-    // Also mark in-memory queue patient completed
-    try {
-      markQueuePatientCompletedInMemory({ queueId: queuePatientId, referenceId: cleanRef, patientName, prescriptionId: newRx.id });
-    } catch (e) {}
 
     return res.status(200).json({
       success: true,

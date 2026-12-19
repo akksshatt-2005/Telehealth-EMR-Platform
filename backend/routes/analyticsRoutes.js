@@ -9,7 +9,7 @@ import {
 const router = express.Router();
 
 // Require DOCTOR role for all clinical research and analytics endpoints
-router.use(requireAuth, requireRole('DOCTOR'));
+router.use('/doctor/analytics', requireAuth, requireRole('DOCTOR'));
 
 router.get('/doctor/analytics/overview', getPrescriptionOverview);
 router.get('/doctor/analytics/medicine', getMedicineAnalytics);

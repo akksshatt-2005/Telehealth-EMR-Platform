@@ -175,6 +175,15 @@ export default function App() {
 
   // Razorpay Checkout Modal Simulator State
   const [showRzpModal, setShowRzpModal] = useState(false);
+  function handleCheckoutUnavailable(payload) {
+    if (import.meta.env.DEV && payload.orderId?.startsWith('order_mock_')) {
+      setRzpModalData(payload);
+      setShowRzpModal(true);
+      return;
+    }
+    alert('Payment could not be confirmed. Check your appointment and payment status before retrying.');
+  }
+
   const [rzpModalData, setRzpModalData] = useState(null);
   const [rzpMethod, setRzpMethod] = useState('upi'); // 'upi', 'card', 'nb'
   const [rzpProcessing, setRzpProcessing] = useState(false);
@@ -856,8 +865,7 @@ export default function App() {
                             typeof window.Razorpay === 'undefined';
 
       if (isMockGateway) {
-        setRzpModalData(modalPayload);
-        setShowRzpModal(true);
+        handleCheckoutUnavailable(modalPayload);
         setBookingLoading(false);
         return;
       }
@@ -925,16 +933,10 @@ export default function App() {
 
       try {
         const rzp = new window.Razorpay(options);
-        rzp.on('payment.failed', function (resp) {
-          console.warn('Razorpay live checkout failed, opening fallback simulator:', resp.error);
-          setRzpModalData(modalPayload);
-          setShowRzpModal(true);
-        });
+        rzp.on('payment.failed', () => handleCheckoutUnavailable(modalPayload));
         rzp.open();
-      } catch (rzpErr) {
-        console.warn('Razorpay widget error, fallback to simulator:', rzpErr);
-        setRzpModalData(modalPayload);
-        setShowRzpModal(true);
+      } catch {
+        handleCheckoutUnavailable(modalPayload);
       }
 
     } catch (err) {
@@ -1067,8 +1069,7 @@ export default function App() {
                             typeof window.Razorpay === 'undefined';
 
       if (isMockGateway) {
-        setRzpModalData(modalPayload);
-        setShowRzpModal(true);
+        handleCheckoutUnavailable(modalPayload);
         return;
       }
 
@@ -1112,15 +1113,10 @@ export default function App() {
 
       try {
         const rzp = new window.Razorpay(options);
-        rzp.on('payment.failed', function (resp) {
-          console.warn('Razorpay checkout failed, opening fallback simulator:', resp.error);
-          setRzpModalData(modalPayload);
-          setShowRzpModal(true);
-        });
+        rzp.on('payment.failed', () => handleCheckoutUnavailable(modalPayload));
         rzp.open();
-      } catch (rzpErr) {
-        setRzpModalData(modalPayload);
-        setShowRzpModal(true);
+      } catch {
+        handleCheckoutUnavailable(modalPayload);
       }
     } catch (err) {
       console.error(err);
@@ -2076,7 +2072,7 @@ export default function App() {
               <li><span className="footer-link-span" onClick={() => scrollToSection('treatments')} style={{ cursor: 'pointer' }}>Expertise Areas</span></li>
               <li><span className="footer-link-span" onClick={() => scrollToSection('testimonials')} style={{ cursor: 'pointer' }}>Patient Reviews</span></li>
               <li><span className="footer-link-span" onClick={() => navigateTo('patient-portal-view')} style={{ cursor: 'pointer' }}>Patient Portal (Track Appt)</span></li>
-              <li><a href="http://localhost:4000/" target="_blank" rel="noreferrer" style={{ color: 'inherit', textDecoration: 'none' }}>Doctor Portal Login</a></li>
+              <li><a href={import.meta.env.VITE_DOCTOR_PORTAL_URL || 'http://localhost:4000/'} target="_blank" rel="noreferrer" style={{ color: 'inherit', textDecoration: 'none' }}>Doctor Portal Login</a></li>
             </ul>
           </div>
           <div className="footer-col-contact">

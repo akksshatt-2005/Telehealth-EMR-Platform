@@ -11,7 +11,7 @@ import {
 const router = express.Router();
 
 // Allow all authenticated clinic users (Doctor, Receptionist, Admin) to access OPD Queue
-router.use(requireAuth);
+router.use('/opd', requireAuth, requireRole('DOCTOR', 'RECEPTIONIST', 'ADMIN'));
 
 router.post('/opd/checkin', checkInPatient);
 router.get('/opd/queue', getOpdQueue);

@@ -3,6 +3,8 @@ import Razorpay from 'razorpay';
 import crypto from 'crypto';
 import { queueConfirmedNotification } from '../services/queueService.js';
 
+const allowSimulation = () => ['development', 'test'].includes(process.env.NODE_ENV);
+
 const prisma = new PrismaClient();
 
 // Initialize Razorpay client. If credentials are mock, API calls will fail with 401.
@@ -66,6 +68,9 @@ export async function createRazorpayOrder(req, res, next) {
         }
       });
     } catch (apiError) {
+      if (!allowSimulation()) {
+        return res.status(503).json({ success: false, message: 'Payment provider unavailable.' });
+      }
       console.warn('Razorpay order creation falling back to simulated order ID:', apiError.message);
       isMock = true;
       const mockOrderId = `order_mock_${crypto.randomBytes(8).toString('hex')}`;
@@ -122,7 +127,9 @@ export async function verifyPaymentSignature(req, res, next) {
       razorpay_payment_id.startsWith('pay_mock_') ||
       secret === 'your_razorpay_key_secret';
 
-    // Verify HMAC signature if not simulated
+    if (isSimulated && !allowSimulation()) {
+      return res.status(400).json({ success: false, message: 'Live payment verification required.' });
+    }
     if (!isSimulated) {
       const hmac = crypto.createHmac('sha256', secret);
       hmac.update(`${razorpay_order_id}|${razorpay_payment_id}`);
@@ -201,6 +208,9 @@ export async function handleWebhook(req, res, next) {
   const signature = req.headers['x-razorpay-signature'];
   const webhookSecret = process.env.RAZORPAY_WEBHOOK_SECRET || 'your_razorpay_webhook_secret';
 
+  if (webhookSecret === 'your_razorpay_webhook_secret' && !allowSimulation()) {
+    return res.status(503).json({ success: false, message: 'Webhook unavailable.' });
+  }
   if (!signature) {
     return res.status(400).json({
       success: false,
@@ -215,7 +225,7 @@ export async function handleWebhook(req, res, next) {
     const expectedSignature = hmac.digest('hex');
 
     if (expectedSignature !== signature) {
-      console.warn('Webhook signature mismatch. Expected:', expectedSignature, 'Got:', signature);
+      console.warn('Webhook signature mismatch.');
       return res.status(400).json({
         success: false,
         message: 'Signature verification failed.'

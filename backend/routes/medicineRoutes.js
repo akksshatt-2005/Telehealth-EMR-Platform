@@ -10,7 +10,7 @@ import {
 const router = express.Router();
 
 // Require DOCTOR role for all medicine endpoints
-router.use(requireAuth, requireRole('DOCTOR'));
+router.use(['/doctor/medicines', '/medicines'], requireAuth, requireRole('DOCTOR'));
 
 router.post('/doctor/medicines', addMedicine);
 router.get('/doctor/medicines', getMedicines);

@@ -10,11 +10,10 @@ export default function ReceptionDeskView({
   fetchOpdQueue,
   loadingOpdQueue,
   offlineRxList,
-  fetchOfflinePrescriptions,
-  formatPrintDate
+  queueError
 }) {
   // Form State
-  const [formData, setFormData] = useState({
+  const emptyVisit = {
     patientName: '',
     patientPhone: '',
     patientAge: '',
@@ -31,7 +30,8 @@ export default function ReceptionDeskView({
     feeStatus: 'PAID', // 'PAID', 'PENDING', 'FREE'
     paymentMode: 'CASH', // 'CASH', 'UPI', 'FREE'
     feeAmount: '700'
-  });
+  };
+  const [formData, setFormData] = useState(emptyVisit);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState([]);
@@ -42,17 +42,9 @@ export default function ReceptionDeskView({
   const [successMessage, setSuccessMessage] = useState(null);
   const [errorMessage, setErrorMessage] = useState(null);
 
-  // Auto-refresh interval (every 8 seconds to keep live queue sync)
-  useEffect(() => {
-    fetchOpdQueue();
-    if (fetchOfflinePrescriptions) {
-      fetchOfflinePrescriptions();
-    }
-    const interval = setInterval(() => {
-      fetchOpdQueue();
-    }, 8000);
-    return () => clearInterval(interval);
-  }, []);
+  const [queueQuery, setQueueQuery] = useState('');
+  const [queueStatus, setQueueStatus] = useState('');
+  const [searchFailed, setSearchFailed] = useState(false);
 
   const sanitizePhone = (val) => {
     if (!val) return '';
@@ -86,31 +78,12 @@ export default function ReceptionDeskView({
     return matches;
   }, [formData.patientName, formData.referenceId, selectedPatientNotice, offlineRxList]);
 
-  // Helper for local date comparison (YYYY-MM-DD)
-  const getLocalDateStr = (d = new Date()) => {
-    const yr = d.getFullYear();
-    const mo = String(d.getMonth() + 1).padStart(2, '0');
-    const da = String(d.getDate()).padStart(2, '0');
-    return `${yr}-${mo}-${da}`;
-  };
-
-  const todayStr = getLocalDateStr();
-
-  // Filter queue strictly to today's patients
-  const todayQueue = useMemo(() => {
-    return (opdQueue || []).filter(item => {
-      if (!item.created_at) return true;
-      try {
-        return getLocalDateStr(new Date(item.created_at)) === todayStr;
-      } catch (e) {
-        return true;
-      }
-    });
-  }, [opdQueue, todayStr]);
+  // The API scopes visits to the clinic day in Asia/Kolkata.
+  const todayQueue = useMemo(() => opdQueue || [], [opdQueue]);
 
   // Sorted queue: Waiting & In-Consultation at TOP (newest first), Completed at BOTTOM
   const sortedTodayQueue = useMemo(() => {
-    return [...todayQueue].sort((a, b) => {
+    return todayQueue.map(item => item.status === 'CONSULTED' ? { ...item, status: 'COMPLETED' } : item).sort((a, b) => {
       const aDone = a.status === 'COMPLETED' || a.status === 'CONSULTED';
       const bDone = b.status === 'COMPLETED' || b.status === 'CONSULTED';
       if (aDone !== bDone) return aDone ? 1 : -1;
@@ -186,7 +159,9 @@ export default function ReceptionDeskView({
   // Search for existing patients when searchQuery changes
   useEffect(() => {
     const q = searchQuery.trim().toLowerCase();
-    if (!q || q.length < 1) {
+    setSearchFailed(false);
+    setIsSearching(Boolean(q));
+    if (!q) {
       setSearchResults([]);
       return;
     }
@@ -194,12 +169,15 @@ export default function ReceptionDeskView({
     const serialPart = q.split('/')[0].trim();
 
     // 1. Instant synchronous local search across offlineRxList & cached_offline_prescriptions
-    let pool = (Array.isArray(offlineRxList) && offlineRxList.length > 0) ? [...offlineRxList] : [];
+    let pool = (Array.isArray(offlineRxList) && offlineRxList.length > 0) ? offlineRxList : [];
     if (pool.length === 0) {
       try {
         const saved = localStorage.getItem('cached_offline_prescriptions');
-        if (saved) pool = JSON.parse(saved);
-      } catch (e) {}
+        if (saved) {
+          const cached = JSON.parse(saved);
+          if (Array.isArray(cached)) pool = cached;
+        }
+      } catch { /* Ignore an unreadable cache. */ }
     }
 
     const localMatches = pool.filter(rx => {
@@ -227,59 +205,32 @@ export default function ReceptionDeskView({
       }
     }
 
-    // Set immediate results so user sees suggestions in 0ms!
-    if (uniqueLocal.length > 0) {
-      setSearchResults(uniqueLocal.slice(0, 8));
-    }
-
-    // 2. Also query backend in parallel
+    setSearchResults(uniqueLocal.slice(0, 8));
+    const controller = new AbortController();
+    const { signal } = controller;
     const timer = setTimeout(async () => {
-      setIsSearching(true);
       try {
         const res = await fetch(`${API_BASE_URL}/opd/search-patients?q=${encodeURIComponent(q)}`, {
-          headers: { 'Authorization': `Bearer ${token}` }
+          signal,
+          headers: { Authorization: `Bearer ${token}` }
         });
         const data = await res.json();
-        if (data.success && Array.isArray(data.patients)) {
-          // Database is ground truth: if a record was deleted, the database returns 0 results
-          setSearchResults(data.patients);
-
-          // If backend returned 0 results, purge any stale matching records from localStorage too!
-          if (data.patients.length === 0) {
-            try {
-              const saved = localStorage.getItem('cached_offline_prescriptions');
-              if (saved) {
-                const list = JSON.parse(saved);
-                if (Array.isArray(list)) {
-                  const cleaned = list.filter(rx => {
-                    const pPhone = (rx.patientPhone || '').toLowerCase().trim();
-                    const pName = (rx.patientName || '').toLowerCase().trim();
-                    const pRef = (rx.referenceId || '').toLowerCase().trim();
-                    const pSerial = pRef.split('/')[0].trim();
-                    return !(
-                      pRef === q ||
-                      pRef.includes(q) ||
-                      pSerial === serialPart ||
-                      pSerial === q ||
-                      pName.includes(q) ||
-                      pPhone.includes(q)
-                    );
-                  });
-                  localStorage.setItem('cached_offline_prescriptions', JSON.stringify(cleaned));
-                }
-              }
-            } catch (e) {}
-          }
+        if (!res.ok || !data.success || !Array.isArray(data.patients)) {
+          throw new Error('Search unavailable');
         }
-      } catch (err) {
-        console.warn('Patient search error:', err);
+        if (!signal.aborted) setSearchResults(data.patients);
+      } catch {
+        if (!signal.aborted) setSearchFailed(true);
       } finally {
-        setIsSearching(false);
+        if (!signal.aborted) setIsSearching(false);
       }
     }, 150);
 
-    return () => clearTimeout(timer);
-  }, [searchQuery, offlineRxList]);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [searchQuery, offlineRxList, API_BASE_URL, token]);
 
   // Select an existing patient / family member
   const handleSelectPatient = (patient) => {
@@ -297,8 +248,8 @@ export default function ReceptionDeskView({
     }
     const isPaidReturnVisit = daysSinceLastVisit > 15;
 
-    setFormData(prev => ({
-      ...prev,
+    setFormData({
+      ...emptyVisit,
       patientName: patient.patientName || '',
       patientPhone: cleanPatientPhone || searchAsPhone || '',
       patientAge: patient.patientAge ? String(patient.patientAge) : '',
@@ -310,7 +261,7 @@ export default function ReceptionDeskView({
       feeStatus: isPaidReturnVisit ? 'PAID' : 'FREE',
       paymentMode: 'CASH',
       feeAmount: isPaidReturnVisit ? '700' : '0'
-    }));
+    });
 
     setSelectedPatientNotice({
       name: patient.patientName,
@@ -319,36 +270,15 @@ export default function ReceptionDeskView({
       daysAgo: daysSinceLastVisit,
       type: 'EXISTING'
     });
+    setSearchQuery('');
     setSearchResults([]);
   };
 
-  // Register a new family member under this same phone number
+  const familyPhone = /^\+?[\d ()-]+$/.test(searchQuery.trim()) ? sanitizePhone(searchQuery) : '';
   const handleRegisterNewFamilyMember = () => {
-    const currentPhone = formData.patientPhone || searchQuery;
-    setFormData({
-      patientName: '',
-      patientPhone: currentPhone,
-      patientAge: '',
-      patientGender: 'Male',
-      referenceId: '', // Will be assigned next sequential ID
-      bp: '',
-      pulse: '',
-      weight: '',
-      sugar: '',
-      temperature: '',
-      chiefComplaints: '',
-      privateNotes: '',
-      patientType: 'NEW',
-      feeStatus: 'PAID',
-      paymentMode: 'CASH',
-      feeAmount: '700'
-    });
-
-    setSelectedPatientNotice({
-      name: 'New Family Member',
-      phone: currentPhone,
-      type: 'NEW_FAMILY_MEMBER'
-    });
+    setFormData({ ...emptyVisit, patientPhone: familyPhone });
+    setSelectedPatientNotice(null);
+    setSearchQuery('');
     setSearchResults([]);
   };
 
@@ -393,6 +323,15 @@ export default function ReceptionDeskView({
       return;
     }
 
+    if (patientNames.length > 1 && formData.referenceId.trim()) {
+      setErrorMessage('A reference belongs to one patient. Check in each family member separately.');
+      return;
+    }
+    if (formData.feeStatus !== 'FREE' && (!formData.feeAmount.trim() || Number(formData.feeAmount) < 0)) {
+      setErrorMessage('Enter a valid fee or choose Free / Waived.');
+      return;
+    }
+
     // Prevent accidental double check-in of a patient already Waiting or In Consultation today
     const cleanedFormPhone = sanitizePhone(formData.patientPhone);
     const cleanedFormRef = String(formData.referenceId || '').replace(/^ref-?/i, '').trim().toLowerCase();
@@ -423,9 +362,8 @@ export default function ReceptionDeskView({
     isSubmittingRef.current = true;
     setSubmitting(true);
 
+    const created = [];
     try {
-      let currentToken = token;
-      const created = [];
       let deduplicatedNotice = null;
 
       for (const name of patientNames) {
@@ -440,67 +378,26 @@ export default function ReceptionDeskView({
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            'Authorization': `Bearer ${currentToken}`
+            'Authorization': `Bearer ${token}`
           },
           body: JSON.stringify(payload)
         });
         let data = await res.json();
 
-        // Auto re-auth if token expired
-        if (!data.success && (res.status === 401 || res.status === 403 || data.message?.includes('token'))) {
-          try {
-            const authRes = await fetch(`${API_BASE_URL}/auth/doctor/login`, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ email: 'reception@neuroharmony.in', password: 'reception123' })
-            });
-            const authData = await authRes.json();
-            if (authData.success && authData.token) {
-              currentToken = authData.token;
-              localStorage.setItem('doc_token', currentToken);
-              res = await fetch(`${API_BASE_URL}/opd/checkin`, {
-                method: 'POST',
-                headers: {
-                  'Content-Type': 'application/json',
-                  'Authorization': `Bearer ${currentToken}`
-                },
-                body: JSON.stringify(payload)
-              });
-              data = await res.json();
-            }
-          } catch (authErr) {
-            console.warn('Reception checkin auto-reauth notice:', authErr);
-          }
+        if (res.status === 401 || res.status === 403) {
+          setErrorMessage('Check-in stopped. Sign in again and check the queue before retrying.');
+          return;
         }
 
-        if (data.success && data.item) {
+        if (res.ok && data.success && data.item) {
           created.push(data.item);
           if (data.deduplicated) {
             deduplicatedNotice = data.message;
           }
         } else {
-          console.error('Checkin failed for', name, data.message);
+          throw new Error('Check-in was not confirmed');
         }
       }
-
-      const resetForm = {
-        patientName: '',
-        patientPhone: '',
-        patientAge: '',
-        patientGender: 'Male',
-        referenceId: '',
-        bp: '',
-        pulse: '',
-        weight: '',
-        sugar: '',
-        temperature: '',
-        chiefComplaints: '',
-        privateNotes: '',
-        patientType: 'NEW',
-        feeStatus: 'PAID',
-        paymentMode: 'CASH',
-        feeAmount: '700',
-      };
 
       if (created.length) {
         setSuccessMessage(deduplicatedNotice ? `ℹ️ ${deduplicatedNotice}` : `✅ ${created.length} patient(s) checked in successfully!`);
@@ -510,96 +407,13 @@ export default function ReceptionDeskView({
             return [...prev.filter(p => !existingIds.has(p.id)), ...created];
           });
         }
-        setFormData(resetForm);
-        setSearchQuery('');
-        setSelectedPatientNotice(null);
-        fetchOpdQueue();
-      } else {
-        // Resilient local fallback — receptionist is NEVER blocked even if server is redeploying
-        const localItem = {
-          id: `local-queue-${Date.now()}`,
-          token_number: nextTokenNumber,
-          patient_name: formData.patientName,
-          patient_phone: formData.patientPhone,
-          patient_age: parseInt(formData.patientAge, 10),
-          patient_gender: formData.patientGender,
-          reference_id: formData.referenceId || `${nextTokenNumber + 100}/${new Date().getFullYear()}`,
-          bp: formData.bp,
-          pulse: formData.pulse,
-          weight: formData.weight,
-          sugar: formData.sugar,
-          temperature: formData.temperature,
-          chief_complaints: formData.chiefComplaints,
-          private_notes: formData.privateNotes,
-          patient_type: formData.patientType || 'NEW',
-          fee_status: formData.feeStatus || 'PAID',
-          fee_amount: parseFloat(formData.feeAmount) || (formData.feeStatus === 'FREE' ? 0 : 700),
-          payment_mode: formData.paymentMode || 'CASH',
-          status: 'WAITING',
-          created_at: new Date().toISOString()
-        };
-        const updated = [...opdQueue, localItem];
-        if (setOpdQueue) setOpdQueue(updated);
-        try {
-          localStorage.setItem('cached_opd_queue', JSON.stringify(updated));
-        } catch (e) {}
-        setSuccessMessage(`✅ Patient ${formData.patientName} checked in (Token #${localItem.token_number}) and sent to Doctor's cabin queue.`);
-        setFormData(resetForm);
+        setFormData(emptyVisit);
         setSearchQuery('');
         setSelectedPatientNotice(null);
         fetchOpdQueue();
       }
-    } catch (err) {
-      console.warn('Backend checkin notice:', err);
-      // Local fallback in case backend is offline
-      const localItem = {
-        id: `local-queue-${Date.now()}`,
-        token_number: nextTokenNumber,
-        patient_name: formData.patientName,
-        patient_phone: formData.patientPhone,
-        patient_age: parseInt(formData.patientAge, 10),
-        patient_gender: formData.patientGender,
-        reference_id: formData.referenceId || `${nextTokenNumber + 100}/${new Date().getFullYear()}`,
-        bp: formData.bp,
-        pulse: formData.pulse,
-        weight: formData.weight,
-        sugar: formData.sugar,
-        temperature: formData.temperature,
-        chief_complaints: formData.chiefComplaints,
-        private_notes: formData.privateNotes,
-        patient_type: formData.patientType || 'NEW',
-        fee_status: formData.feeStatus || 'PAID',
-        fee_amount: parseFloat(formData.feeAmount) || (formData.feeStatus === 'FREE' ? 0 : 700),
-        payment_mode: formData.paymentMode || 'CASH',
-        status: 'WAITING',
-        created_at: new Date().toISOString()
-      };
-      const updated = [...opdQueue, localItem];
-      if (setOpdQueue) setOpdQueue(updated);
-      try {
-        localStorage.setItem('cached_opd_queue', JSON.stringify(updated));
-      } catch (e) {}
-      setSuccessMessage(`✅ Patient ${formData.patientName} checked in (Token #${localItem.token_number}) and sent to Doctor's cabin queue.`);
-      setFormData({
-        patientName: '',
-        patientPhone: '',
-        patientAge: '',
-        patientGender: 'Male',
-        referenceId: '',
-        bp: '',
-        pulse: '',
-        weight: '',
-        sugar: '',
-        temperature: '',
-        chiefComplaints: '',
-        privateNotes: '',
-        patientType: 'NEW',
-        feeStatus: 'PAID',
-        paymentMode: 'CASH',
-        feeAmount: '700'
-      });
-      setSearchQuery('');
-      setSelectedPatientNotice(null);
+    } catch {
+      setErrorMessage(`Confirmed ${created.length} of ${patientNames.length} check-ins. Check the live queue before retrying any unconfirmed visits.`);
       fetchOpdQueue();
     } finally {
       isSubmittingRef.current = false;
@@ -607,79 +421,58 @@ export default function ReceptionDeskView({
     }
   };
 
-  // Remove / Cancel queue entry
-  const handleCancelQueueItem = async (id, patientName) => {
-    if (!window.confirm(`Are you sure you want to cancel the queue check-in for ${patientName}?`)) return;
+  const pendingWrites = useRef(new Set());
+  const [busyIds, setBusyIds] = useState(new Set());
+  const [writeError, setWriteError] = useState('');
 
-    if (setOpdQueue) {
-      setOpdQueue(prev => {
-        const next = prev.filter(p => p.id !== id);
-        try { localStorage.setItem('cached_opd_queue', JSON.stringify(next)); } catch (e) {}
-        return next;
-      });
-    }
-
+  async function saveQueueChange(id, payment) {
+    if (pendingWrites.current.has(id)) return;
+    pendingWrites.current.add(id);
+    setBusyIds(new Set(pendingWrites.current));
+    setWriteError('');
     try {
-      if (!String(id).startsWith('local-')) {
-        await fetch(`${API_BASE_URL}/opd/queue/${id}`, {
-          method: 'DELETE',
-          headers: { 'Authorization': `Bearer ${token}` }
-        });
-      }
-      fetchOpdQueue();
-    } catch (err) {
-      console.warn('Delete error:', err);
-      fetchOpdQueue();
-    }
-  };
-
-  // Update fee status or payment mode live (e.g., mark Pending as Paid via Cash or UPI)
-  const handleUpdatePayment = async (id, feeStatus, paymentMode, feeAmount) => {
-    const numericFee = feeAmount !== undefined ? parseFloat(feeAmount) : (feeStatus === 'FREE' ? 0 : 700);
-    if (setOpdQueue) {
-      setOpdQueue(prev => {
-        const next = prev.map(p => {
-          if (p.id === id) {
-            return {
-              ...p,
-              fee_status: feeStatus,
-              payment_mode: paymentMode,
-              fee_amount: numericFee
-            };
-          }
-          return p;
-        });
-        try { localStorage.setItem('cached_opd_queue', JSON.stringify(next)); } catch (e) {}
-        return next;
+      const response = await fetch(`${API_BASE_URL}/opd/queue/${id}${payment ? '/status' : ''}`, {
+        method: payment ? 'PATCH' : 'DELETE',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: payment ? JSON.stringify(payment) : undefined
       });
-    }
-
-    try {
-      if (!String(id).startsWith('local-')) {
-        await fetch(`${API_BASE_URL}/opd/queue/${id}/status`, {
-          method: 'PATCH',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`
-          },
-          body: JSON.stringify({
-            feeStatus,
-            paymentMode,
-            feeAmount: numericFee
-          })
-        });
+      const data = await response.json();
+      if (!response.ok || !data.success || (payment && data.item?.id !== id)) {
+        throw new Error('Unconfirmed queue change');
       }
-      fetchOpdQueue();
-    } catch (err) {
-      console.warn('Payment update notice:', err);
+      setOpdQueue(prev => payment
+        ? prev.map(row => row.id === id ? data.item : row)
+        : prev.filter(row => row.id !== id));
+    } catch {
+      setWriteError(`${payment ? 'Fee change' : 'Removal'} could not be confirmed. Check the refreshed queue before retrying.`);
+    } finally {
+      pendingWrites.current.delete(id);
+      setBusyIds(new Set(pendingWrites.current));
       fetchOpdQueue();
     }
-  };
+  }
+
+  function handleCancelQueueItem(id, name) {
+    if (window.confirm(`Remove ${name} from the waiting queue?`)) saveQueueChange(id);
+  }
+
+  function handleUpdatePayment(id, feeStatus, paymentMode, feeAmount) {
+    saveQueueChange(id, { feeStatus, paymentMode, feeAmount: Number(feeAmount) });
+  }
 
   // Counts
+  const visibleQueue = useMemo(() => {
+    const query = queueQuery.trim().toLowerCase();
+    return sortedTodayQueue.map((item, index) => ({ item, index })).filter(({ item, index }) =>
+      (!queueStatus || item.status === queueStatus) &&
+      (!query || [item.patient_name, item.patient_phone, item.reference_id, item.token_number || index + 1]
+        .some(value => String(value ?? '').toLowerCase().includes(query)))
+    );
+  }, [sortedTodayQueue, queueQuery, queueStatus]);
+
   const waitingPatients = useMemo(() => todayQueue.filter(p => p.status === 'WAITING'), [todayQueue]);
   const inConsultationPatients = useMemo(() => todayQueue.filter(p => p.status === 'IN_CONSULTATION'), [todayQueue]);
-  const completedPatients = useMemo(() => todayQueue.filter(p => p.status === 'COMPLETED'), [todayQueue]);
+  const completedPatients = useMemo(() => sortedTodayQueue.filter(p => p.status === 'COMPLETED'), [sortedTodayQueue]);
 
   return (
     <div style={{ minHeight: '100vh', backgroundColor: '#f1f5f9', display: 'flex', flexDirection: 'column' }}>
@@ -699,7 +492,7 @@ export default function ReceptionDeskView({
         <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
           <div style={{ textAlign: 'right', display: 'none', md: 'block' }}>
             <div style={{ fontSize: '0.82rem', fontWeight: 700, color: '#1e293b' }}>
-              📅 {new Date().toLocaleDateString('en-GB', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' })}
+              📅 {new Date().toLocaleDateString('en-GB', { timeZone: 'Asia/Kolkata', weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' })}
             </div>
             <div style={{ fontSize: '0.74rem', color: '#059669', fontWeight: 600 }}>● OPD Desk Live</div>
           </div>
@@ -832,7 +625,7 @@ export default function ReceptionDeskView({
 
             {errorMessage && (
               <div style={{ backgroundColor: '#fff1f2', border: '1px solid #fecdd3', padding: '0.75rem 1rem', borderRadius: '8px', color: '#9f1239', fontSize: '0.85rem', fontWeight: 700, marginBottom: '1rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span>{errorMessage}</span>
+                <span role="alert">{errorMessage}</span>
                 <button type="button" onClick={() => setErrorMessage(null)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#9f1239' }}>✕</button>
               </div>
             )}
@@ -878,11 +671,11 @@ export default function ReceptionDeskView({
                 <div style={{ marginTop: '0.75rem', backgroundColor: '#eff6ff', border: '1.5px solid #bfdbfe', borderRadius: '8px', padding: '0.85rem' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.6rem' }}>
                     <span style={{ fontSize: '0.82rem', fontWeight: 800, color: '#1d4ed8' }}>
-                      ✨ Found {searchResults.length} registered patient(s) matching "{searchQuery}":
+                      {searchFailed || isSearching ? "Cached" : "Live"} results ({searchResults.length}) matching "{searchQuery}":
                     </span>
                     <button 
                       type="button" 
-                      onClick={() => setSearchResults([])}
+                      onClick={() => setSearchQuery('')}
                       style={{ background: 'none', border: 'none', color: '#64748b', cursor: 'pointer', fontSize: '0.78rem' }}
                     >
                       Dismiss
@@ -921,18 +714,22 @@ export default function ReceptionDeskView({
                   <div style={{ marginTop: '0.75rem', textAlign: 'right' }}>
                     <button
                       type="button"
+                      disabled={!familyPhone}
                       onClick={handleRegisterNewFamilyMember}
                       className="btn btn-secondary"
                       style={{ padding: '0.35rem 0.75rem', fontSize: '0.76rem' }}
                     >
-                      👤 Register New Family Member with this Phone
+                      👤 Register Family Member {familyPhone || "(search by phone)"}
                     </button>
                   </div>
                 </div>
               )}
 
               {/* No results note */}
-              {searchQuery.trim().length >= 2 && searchResults.length === 0 && !isSearching && (
+              {searchFailed && <p role="alert" style={{ color: '#92400e' }}>
+                Live search unavailable. Only cached matches are shown. Verify patient details before check-in.
+              </p>}
+              {!searchFailed && searchQuery.trim().length >= 2 && searchResults.length === 0 && !isSearching && (
                 <div style={{ marginTop: '0.6rem', backgroundColor: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: '6px', padding: '0.5rem 0.75rem', fontSize: '0.8rem', color: '#64748b', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
                   <span>ℹ️</span>
                   <span>No existing patient record found for "<strong>{searchQuery}</strong>". You can register them as a new walk-in patient below.</span>
@@ -952,10 +749,11 @@ export default function ReceptionDeskView({
                   </span>
                   <button 
                     type="button" 
-                    onClick={() => setSelectedPatientNotice(null)}
+                    aria-label="Clear selected patient and visit"
+                    onClick={() => { setSelectedPatientNotice(null); setFormData(emptyVisit); }}
                     style={{ background: 'none', border: 'none', color: '#166534', cursor: 'pointer', fontWeight: 'bold' }}
                   >
-                    ✕
+                    Clear visit
                   </button>
                 </div>
               )}
@@ -1047,7 +845,8 @@ export default function ReceptionDeskView({
                     type="text"
                     placeholder="Auto or e.g. 129/2026"
                     value={formData.referenceId}
-                    onChange={(e) => setFormData({ ...formData, referenceId: e.target.value })}
+                    onChange={(e) => setFormData({ ...formData, referenceId: e.target.value,
+                      patientType: e.target.value.trim() ? 'FOLLOW_UP' : 'NEW' })}
                     style={{ width: '100%', padding: '0.5rem 0.65rem', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.88rem', backgroundColor: '#f8fafc' }}
                   />
                 </div>
@@ -1064,11 +863,19 @@ export default function ReceptionDeskView({
                   <div style={{ display: 'inline-flex', borderRadius: '6px', border: '1.5px solid #cbd5e1', overflow: 'hidden' }}>
                     <button
                       type="button"
-                      onClick={() => setFormData(prev => ({
-                        ...prev,
-                        patientType: 'NEW',
-                        ...(prev.feeStatus === 'FREE' ? { feeStatus: 'PAID', paymentMode: prev.paymentMode === 'FREE' ? 'CASH' : prev.paymentMode, feeAmount: '700' } : {})
-                      }))}
+                      onClick={() => {
+                        if (selectedPatientNotice) {
+                          setSelectedPatientNotice(null);
+                          setFormData(emptyVisit);
+                          return;
+                        }
+                        setFormData(prev => ({
+                          ...prev,
+                          referenceId: '',
+                          patientType: 'NEW',
+                          ...(prev.feeStatus === 'FREE' ? { feeStatus: 'PAID', paymentMode: 'CASH', feeAmount: '700' } : {})
+                        }));
+                      }}
                       style={{
                         padding: '0.25rem 0.65rem',
                         fontSize: '0.75rem',
@@ -1184,6 +991,8 @@ export default function ReceptionDeskView({
                     </label>
                     <input
                       type="number"
+                      min="0"
+                      required
                       value={formData.feeAmount}
                       disabled={formData.feeStatus === 'FREE'}
                       onChange={(e) => setFormData(prev => ({ ...prev, feeAmount: e.target.value }))}
@@ -1321,14 +1130,35 @@ export default function ReceptionDeskView({
                 onClick={fetchOpdQueue}
                 className="btn btn-secondary"
                 style={{ padding: '0.3rem 0.65rem', fontSize: '0.75rem' }}
+                disabled={loadingOpdQueue}
                 title="Refresh queue"
               >
                 ↻ Refresh
               </button>
             </div>
 
-            {/* Queue List */}
-            {todayQueue.length === 0 ? (
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '1rem', alignItems: 'center' }}>
+              <input type="search" aria-label="Search today's queue" placeholder="Name, phone, reference or token"
+                value={queueQuery} onChange={event => setQueueQuery(event.target.value)}
+                style={{ flex: '2 1 16rem', minWidth: 0, padding: '0.65rem', borderRadius: 8, border: '1px solid #94a3b8' }} />
+              <select aria-label="Queue status" value={queueStatus} onChange={event => setQueueStatus(event.target.value)}
+                style={{ flex: '1 1 9rem', padding: '0.65rem', borderRadius: 8, background: 'white', color: '#134e4a', border: '1px solid #94a3b8' }}>
+                <option value="">All statuses</option>
+                <option value="WAITING">Waiting</option>
+                <option value="IN_CONSULTATION">With doctor</option>
+                <option value="COMPLETED">Completed</option>
+              </select>
+              <div style={{ width: '100%', display: 'flex', justifyContent: 'space-between', color: '#475569' }}>
+                <small role="status">{visibleQueue.length} of {todayQueue.length} visits</small>
+                {(queueQuery || queueStatus) && <button type="button" className="btn btn-secondary"
+                  onClick={() => { setQueueStatus(''); setQueueQuery(''); }}>Clear filters</button>}
+              </div>
+            </div>
+            {writeError && <p role="alert">{writeError}</p>}
+            {queueError && <p role="alert">{queueError}</p>}
+            {todayQueue.length === 0 && (queueError || loadingOpdQueue) ? (
+              <p>{queueError ? 'No confirmed visits available.' : 'Loading visits…'}</p>
+            ) : todayQueue.length === 0 ? (
               <div style={{ padding: '2.5rem 1rem', textAlign: 'center', color: '#94a3b8' }}>
                 <span style={{ fontSize: '2.5rem', display: 'block', marginBottom: '0.5rem' }}>🪑</span>
                 <strong style={{ fontSize: '0.95rem', color: '#475569' }}>No Patients Checked In Yet Today</strong>
@@ -1338,10 +1168,10 @@ export default function ReceptionDeskView({
               </div>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', maxHeight: '680px', overflowY: 'auto', paddingRight: '0.25rem' }}>
-                {sortedTodayQueue.map((item, qIdx) => {
+                {!visibleQueue.length && <p>No visits match these filters.</p>}
+                {visibleQueue.map(({ item, index: qIdx }) => {
                   const isWaiting = item.status === 'WAITING';
                   const isInConsultation = item.status === 'IN_CONSULTATION';
-                  const isCompleted = item.status === 'COMPLETED';
 
                   let borderCol = '#cbd5e1';
                   let bgCol = '#ffffff';
@@ -1446,7 +1276,8 @@ export default function ReceptionDeskView({
                           <span style={{ fontSize: '0.73rem', fontWeight: 700, color: '#b45309' }}>Collect Fee:</span>
                           <button
                             type="button"
-                            onClick={() => handleUpdatePayment(item.id, 'PAID', 'CASH', item.fee_amount || 700)}
+                            disabled={busyIds.has(item.id)}
+                            onClick={() => handleUpdatePayment(item.id, 'PAID', 'CASH', item.fee_amount ?? 700)}
                             style={{ fontSize: '0.72rem', fontWeight: 800, padding: '0.2rem 0.55rem', borderRadius: '4px', border: '1px solid #16a34a', backgroundColor: '#dcfce7', color: '#15803d', cursor: 'pointer' }}
                             title="Patient paid via Cash"
                           >
@@ -1454,7 +1285,8 @@ export default function ReceptionDeskView({
                           </button>
                           <button
                             type="button"
-                            onClick={() => handleUpdatePayment(item.id, 'PAID', 'UPI', item.fee_amount || 700)}
+                            disabled={busyIds.has(item.id)}
+                            onClick={() => handleUpdatePayment(item.id, 'PAID', 'UPI', item.fee_amount ?? 700)}
                             style={{ fontSize: '0.72rem', fontWeight: 800, padding: '0.2rem 0.55rem', borderRadius: '4px', border: '1px solid #0284c7', backgroundColor: '#e0f2fe', color: '#0369a1', cursor: 'pointer' }}
                             title="Patient paid via UPI"
                           >
@@ -1462,6 +1294,7 @@ export default function ReceptionDeskView({
                           </button>
                           <button
                             type="button"
+                            disabled={busyIds.has(item.id)}
                             onClick={() => handleUpdatePayment(item.id, 'FREE', 'CASH', 0)}
                             style={{ fontSize: '0.72rem', fontWeight: 700, padding: '0.2rem 0.45rem', borderRadius: '4px', border: '1px solid #cbd5e1', backgroundColor: '#ffffff', color: '#64748b', cursor: 'pointer' }}
                             title="Waive fees / mark as free"
@@ -1477,7 +1310,8 @@ export default function ReceptionDeskView({
                           {item.payment_mode === 'CASH' ? (
                             <button
                               type="button"
-                              onClick={() => handleUpdatePayment(item.id, 'PAID', 'UPI', item.fee_amount || 700)}
+                              disabled={busyIds.has(item.id)}
+                              onClick={() => handleUpdatePayment(item.id, 'PAID', 'UPI', item.fee_amount ?? 700)}
                               style={{ fontSize: '0.68rem', fontWeight: 700, padding: '0.12rem 0.45rem', borderRadius: '4px', border: '1px solid #bae6fd', backgroundColor: '#f0f9ff', color: '#0369a1', cursor: 'pointer' }}
                               title="Switch payment mode to UPI"
                             >
@@ -1486,7 +1320,8 @@ export default function ReceptionDeskView({
                           ) : (
                             <button
                               type="button"
-                              onClick={() => handleUpdatePayment(item.id, 'PAID', 'CASH', item.fee_amount || 700)}
+                              disabled={busyIds.has(item.id)}
+                              onClick={() => handleUpdatePayment(item.id, 'PAID', 'CASH', item.fee_amount ?? 700)}
                               style={{ fontSize: '0.68rem', fontWeight: 700, padding: '0.12rem 0.45rem', borderRadius: '4px', border: '1px solid #bbf7d0', backgroundColor: '#f0fdf4', color: '#15803d', cursor: 'pointer' }}
                               title="Switch payment mode to Cash"
                             >
@@ -1495,7 +1330,8 @@ export default function ReceptionDeskView({
                           )}
                           <button
                             type="button"
-                            onClick={() => handleUpdatePayment(item.id, 'PENDING', item.payment_mode || 'CASH', item.fee_amount || 700)}
+                            disabled={busyIds.has(item.id)}
+                            onClick={() => handleUpdatePayment(item.id, 'PENDING', item.payment_mode || 'CASH', item.fee_amount ?? 700)}
                             style={{ fontSize: '0.68rem', fontWeight: 700, padding: '0.12rem 0.45rem', borderRadius: '4px', border: '1px solid #fed7aa', backgroundColor: '#fff7ed', color: '#c2410c', cursor: 'pointer' }}
                             title="Mark back to pending"
                           >
@@ -1509,6 +1345,7 @@ export default function ReceptionDeskView({
                           <span style={{ fontSize: '0.68rem', color: '#64748b' }}>Paid today?</span>
                           <button
                             type="button"
+                            disabled={busyIds.has(item.id)}
                             onClick={() => handleUpdatePayment(item.id, 'PAID', 'CASH', 700)}
                             style={{ fontSize: '0.68rem', fontWeight: 700, padding: '0.12rem 0.45rem', borderRadius: '4px', border: '1px solid #bbf7d0', backgroundColor: '#f0fdf4', color: '#15803d', cursor: 'pointer' }}
                           >
@@ -1516,6 +1353,7 @@ export default function ReceptionDeskView({
                           </button>
                           <button
                             type="button"
+                            disabled={busyIds.has(item.id)}
                             onClick={() => handleUpdatePayment(item.id, 'PAID', 'UPI', 700)}
                             style={{ fontSize: '0.68rem', fontWeight: 700, padding: '0.12rem 0.45rem', borderRadius: '4px', border: '1px solid #bae6fd', backgroundColor: '#f0f9ff', color: '#0369a1', cursor: 'pointer' }}
                           >
@@ -1559,13 +1397,15 @@ export default function ReceptionDeskView({
 
                       {/* Action buttons */}
                       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem', marginTop: '0.5rem' }}>
-                        <button
+                        {isWaiting && <button
                           type="button"
+                          disabled={busyIds.has(item.id)}
                           onClick={() => handleCancelQueueItem(item.id, item.patient_name)}
                           style={{ background: 'none', border: 'none', color: '#ef4444', fontSize: '0.72rem', cursor: 'pointer', padding: '0.2rem' }}
                         >
                           ✕ Remove
-                        </button>
+                        </button>}
+                        {busyIds.has(item.id) && <small role="status">Saving…</small>}
                       </div>
                     </div>
                   );
