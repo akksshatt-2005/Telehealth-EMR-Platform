@@ -627,11 +627,7 @@ export async function createOfflinePrescription(req, res) {
     try {
       const io = req.app.get('io');
       if (io && (queuePatientId || finalReferenceId || patientName)) {
-        io.emit('opd_queue_updated', {
-          action: 'COMPLETED',
-          queueId: queuePatientId || null,
-          prescriptionId: prescription.id
-        });
+        io.emit('opd_queue_updated', { action: 'COMPLETED' });
       }
     } catch (socketErr) {
       console.warn('Socket emit notice in createOfflinePrescription:', socketErr.message);

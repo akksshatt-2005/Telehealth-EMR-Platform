@@ -1,4 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { createQueueSync } from './queueSync';
+import { useQueueSound } from './useQueueSound';
 import { io } from 'socket.io-client';
 const ReceptionDeskView = React.lazy(() => import('./components/ReceptionDeskView'));
 
@@ -901,7 +903,12 @@ export default function App() {
 
   const [opdQueue, setOpdQueue] = useState([]);
   const [queueError, setQueueError] = useState('');
-  const queueRequest = useRef(0);
+  const queueSync = useRef(null);
+  const [queueConnected, setQueueConnected] = useState(false);
+  const [queueNavToast, setQueueNavToast] = useState(null);
+  const [arrivalNotice, setArrivalNotice] = useState('');
+  const isReception = user?.role === 'RECEPTIONIST';
+  const { ready: soundReady, chime } = useQueueSound(!isReception);
   const [loadingOpdQueue, setLoadingOpdQueue] = useState(false);
   const [activeConsultingQueueId, setActiveConsultingQueueId] = useState(null);
 
@@ -1007,26 +1014,6 @@ export default function App() {
     privateNotes: ''
   });
 
-  // Web Audio Chime for incoming Front Desk arrivals
-  const playQueueNotificationSound = () => {
-    try {
-      const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      if (!AudioCtx) return;
-      const ctx = new AudioCtx();
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(587.33, ctx.currentTime); // D5
-      osc.frequency.exponentialRampToValueAtTime(880, ctx.currentTime + 0.15); // A5
-      gain.gain.setValueAtTime(0.12, ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start();
-      osc.stop(ctx.currentTime + 0.36);
-    } catch (e) { }
-  };
-
   // State for tracking seen patient IDs in Today's Queue (for notification badges)
   const [seenQueuePatientIds, setSeenQueuePatientIds] = useState(() => {
     try {
@@ -1071,38 +1058,6 @@ export default function App() {
     }
   }, [activeRailSection, opdQueue]);
 
-  // Real-time cross-tab synchronization for OPD queue (between Receptionist and Doctor tabs)
-  useEffect(() => {
-    const handleStorageChange = (e) => {
-      if (e.key === 'cached_opd_queue' && e.newValue) {
-        try {
-          const parsed = JSON.parse(e.newValue);
-          if (Array.isArray(parsed)) {
-            const todayStr = getLocalDateStr();
-            const todayOnly = parsed.filter(item => {
-              if (!item.created_at) return false;
-              try {
-                return getLocalDateStr(new Date(item.created_at)) === todayStr;
-              } catch (err) {
-                return false;
-              }
-            });
-            // Detect if a new arrival came from front desk
-            const newlyArrived = todayOnly.filter(p => !seenQueuePatientIds.has(String(p.id)));
-            if (newlyArrived.length > 0 && activeRailSection !== 'queue') {
-              const latest = newlyArrived[newlyArrived.length - 1];
-              playQueueNotificationSound();
-              setQueueNavToast(`🛎️ Front Desk Alert: ${latest.patient_name || 'New patient'} added to Queue to consult!`);
-              setTimeout(() => setQueueNavToast(null), 4500);
-            }
-            // Socket events and polling reconcile queue state with the server.
-          }
-        } catch (err) { }
-      }
-    };
-    window.addEventListener('storage', handleStorageChange);
-    return () => window.removeEventListener('storage', handleStorageChange);
-  }, [seenQueuePatientIds, activeRailSection]);
 
 
 
@@ -2369,32 +2324,7 @@ export default function App() {
     };
   }, [activeVideoAppt]);
 
-  // Fetch Today's OPD Queue from front desk
-  const fetchOpdQueue = async () => {
-    const request = ++queueRequest.current;
-    setLoadingOpdQueue(true);
-    try {
-      // Let PostgreSQL select today's visits in the clinic time zone.
-      const res = await fetch(`${API_BASE_URL}/opd/queue`, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      const data = await res.json();
-      if (request !== queueRequest.current) return;
-      if (!res.ok || !data.success || !Array.isArray(data.queue)) throw new Error();
-      const visits = data.queue.sort((a, b) => a.token_number - b.token_number);
-      setOpdQueue(visits);
-      setQueueError('');
-      try {
-        localStorage.setItem('cached_opd_queue', JSON.stringify(visits));
-      } catch { /* Storage may be disabled. */ }
-    } catch {
-      if (request === queueRequest.current) {
-        setQueueError('Queue refresh failed. Visits and totals may be out of date.');
-      }
-    } finally {
-      if (request === queueRequest.current) setLoadingOpdQueue(false);
-    }
-  };
+  const fetchOpdQueue = () => queueSync.current?.refresh();
 
   // Load patient from OPD Queue directly into Prescription Editor
   const startConsultationFromQueue = async (queuePatient) => {
@@ -4100,14 +4030,48 @@ export default function App() {
     fetchAppointments();
     fetchOfflinePrescriptions();
     fetchMedicines();
-    fetchOpdQueue();
-
-    const socketInstance = io(API_URL, {
-      transports: ['websocket']
+    let noticeTimeout;
+    const sync = createQueueSync({
+      async read(signal) {
+        const res = await fetch(`${API_BASE_URL}/opd/queue`, {
+          signal, cache: 'no-store', headers: { Authorization: `Bearer ${token}` }
+        });
+        if (!res.ok) throw new Error(String(res.status));
+        const data = await res.json();
+        if (!data.success || !Array.isArray(data.queue)) throw new Error('Invalid queue');
+        return data.queue.sort((a, b) => a.token_number - b.token_number);
+      },
+      busy: setLoadingOpdQueue,
+      failed(error) {
+        setQueueError(['401', '403'].includes(error.message)
+          ? 'Queue access expired. Save your work and sign in again.'
+          : 'Queue refresh failed. Visits may be out of date. Retrying automatically.');
+      },
+      publish(visits, arrivals) {
+        setQueueError('');
+        setOpdQueue(visits);
+        if (!isReception && arrivals.length) {
+          setArrivalNotice('Front desk · New token ' + arrivals.map(v => '#' + v.token_number).join(', '));
+          clearTimeout(noticeTimeout);
+          noticeTimeout = setTimeout(() => setArrivalNotice(''), 6000);
+          chime();
+        }
+      }
     });
-
+    queueSync.current = sync;
+    sync.refresh();
+    let poll;
+    const socketInstance = io(API_URL, { transports: ['websocket'] });
     socketInstance.on('connect', () => {
-      console.log('Socket connected to backend:', socketInstance.id);
+      setQueueConnected(true);
+      clearTimeout(poll);
+      schedulePoll();
+      sync.refresh();
+    });
+    socketInstance.on('disconnect', () => {
+      setQueueConnected(false);
+      clearTimeout(poll);
+      schedulePoll();
     });
 
     socketInstance.on('booking_confirmed', (data) => {
@@ -4122,23 +4086,36 @@ export default function App() {
       fetchAppointments();
     });
 
-    socketInstance.on('opd_queue_updated', (data) => {
-      console.log('Real-time opd_queue_updated event received:', data);
-      fetchOpdQueue();
-    });
-
+    socketInstance.on('opd_queue_updated', sync.notify);
     setSocket(socketInstance);
 
-    const queuePollInterval = setInterval(() => {
-      fetchOpdQueue();
-    }, 10000);
-
-    return () => {
-      clearInterval(queuePollInterval);
-      queueRequest.current++;
-      socketInstance.disconnect();
+    const resume = () => {
+      if (!document.hidden) sync.refresh();
     };
-  }, [token]);
+    window.addEventListener('online', resume);
+    window.addEventListener('focus', resume);
+    document.addEventListener('visibilitychange', resume);
+    function schedulePoll() {
+      poll = setTimeout(() => {
+        sync.refresh();
+        schedulePoll();
+      }, socketInstance.connected ? 10000 : 3000);
+    }
+    schedulePoll();
+    return () => {
+      clearTimeout(poll);
+      clearTimeout(noticeTimeout);
+      window.removeEventListener('online', resume);
+      window.removeEventListener('focus', resume);
+      document.removeEventListener('visibilitychange', resume);
+      sync.stop();
+      queueSync.current = null;
+      socketInstance.off('disconnect');
+      socketInstance.disconnect();
+      setQueueConnected(false);
+      setArrivalNotice('');
+    };
+  }, [token, isReception, chime]);
 
   useEffect(() => {
     // Only auto-fetch if we are in offline-rx mode, no existing Rx is loaded, and NO referenceId has been set yet!
@@ -4462,7 +4439,7 @@ export default function App() {
 
   // Handle logout
   const handleLogout = () => {
-    queueRequest.current++;
+    queueSync.current?.stop();
     setOpdQueue([]);
     setQueueError('');
     setToken('');
@@ -5033,6 +5010,13 @@ export default function App() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100vh', backgroundColor: '#f8fafc' }}>
 
+      {(arrivalNotice || queueNavToast) && (
+        <div role="status" className="no-print" style={{ position: 'fixed', zIndex: 99999,
+          top: 16, left: '50%', transform: 'translateX(-50%)', background: '#115e59',
+          color: 'white', borderRadius: 10, padding: '12px 18px', pointerEvents: 'none' }}>
+          {arrivalNotice || queueNavToast}
+        </div>
+      )}
       {/* Top Header */}
       <header className="rx-top-header no-print">
         <div style={{ display: 'flex', alignItems: 'center', gap: '1.25rem' }}>
@@ -5743,8 +5727,20 @@ export default function App() {
                         </div>
                       </div>
 
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                        gap: 6, flexWrap: 'wrap', padding: '6px 12px', fontSize: 12, color: '#475569' }}>
+                        <span>{queueConnected ? '● Live updates' : 'Auto-refresh'}</span>
+                        <button type="button" onClick={() => chime(true)}
+                          style={{ background: '#f0fdfa', color: '#115e59', border: '1px solid #99f6e4',
+                            borderRadius: 6, cursor: 'pointer', padding: '5px 8px', fontWeight: 600 }}>
+                          {soundReady ? 'Test sound' : 'Enable sound'}
+                        </button>
+                      </div>
+                      {queueError && <div role="alert" style={{ color: '#92400e', padding: 10 }}>{queueError}</div>}
                       <div className="rx-queue-list" style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem', padding: '0.55rem 0.75rem' }}>
-                        {sortedQueueList.length === 0 ? (
+                        {!sortedQueueList.length && (queueError || loadingOpdQueue) ? (
+                          <p>{queueError ? 'Waiting for a confirmed queue.' : 'Loading visits…'}</p>
+                        ) : sortedQueueList.length === 0 ? (
                           <div style={{ textAlign: 'center', padding: '3rem 1rem', color: '#64748b' }}>
                             <div style={{ fontSize: '2.4rem', marginBottom: '0.5rem' }}>🪑</div>
                             <div style={{ fontWeight: 800, fontSize: '0.94rem', color: '#0f172a' }}>No Patients Checked In Yet Today</div>

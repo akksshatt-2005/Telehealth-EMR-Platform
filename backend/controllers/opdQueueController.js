@@ -264,10 +264,7 @@ export async function checkInPatient(req, res) {
     try {
       const io = req.app.get('io');
       if (io) {
-        io.emit('opd_queue_updated', {
-          action: 'CHECKED_IN',
-          patient: checkinRecord
-        });
+        io.emit('opd_queue_updated', { action: 'CHECKED_IN', id: checkinRecord.id });
       }
     } catch (socketErr) {
       console.warn('Socket emit notice for opd checkin:', socketErr.message);
@@ -434,10 +431,7 @@ export async function updateQueueStatus(req, res) {
     try {
       const io = req.app.get('io');
       if (io) {
-        io.emit('opd_queue_updated', {
-          action: 'STATUS_UPDATED',
-          patient: result[0]
-        });
+        io.emit('opd_queue_updated', { action: 'STATUS_UPDATED' });
       }
     } catch (socketErr) {
       console.warn('Socket emit notice for queue status:', socketErr.message);
@@ -471,10 +465,7 @@ export async function deleteQueueItem(req, res) {
     try {
       const io = req.app.get('io');
       if (io) {
-        io.emit('opd_queue_updated', {
-          action: 'DELETED',
-          id
-        });
+        io.emit('opd_queue_updated', { action: 'DELETED' });
       }
     } catch (socketErr) {
       console.warn('Socket emit notice:', socketErr.message);
