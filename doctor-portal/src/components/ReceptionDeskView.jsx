@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 
+import './ReceptionDeskView.css';
+
 export default function ReceptionDeskView({
   user,
   token,
@@ -40,6 +42,9 @@ export default function ReceptionDeskView({
   const [submitting, setSubmitting] = useState(false);
   const isSubmittingRef = useRef(false);
   const [successMessage, setSuccessMessage] = useState(null);
+  const feedback = useRef(null);
+  const [expired, setExpired] = useState(false);
+  const needsLogin = expired || queueError?.includes('sign in again');
   const [errorMessage, setErrorMessage] = useState(null);
 
   const [queueQuery, setQueueQuery] = useState('');
@@ -292,10 +297,14 @@ export default function ReceptionDeskView({
     });
   };
 
+  useEffect(() => {
+    if (successMessage || errorMessage) feedback.current?.scrollIntoView({ block: 'nearest' });
+  }, [successMessage, errorMessage, submitting]);
+
   // Submit Check-in Form
   const handleSubmitCheckin = async (e) => {
     e.preventDefault();
-    if (isSubmittingRef.current) return;
+    if (isSubmittingRef.current || needsLogin) return;
     setErrorMessage(null);
     setSuccessMessage(null);
 
@@ -374,19 +383,27 @@ export default function ReceptionDeskView({
           patientPhone: cleanedFormPhone,
           patientType: resolvedType
         };
-        let res = await fetch(`${API_BASE_URL}/opd/checkin`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`
-          },
-          body: JSON.stringify(payload)
-        });
-        let data = await res.json();
-
-        if (res.status === 401 || res.status === 403) {
-          setErrorMessage('Check-in stopped. Sign in again and check the queue before retrying.');
-          return;
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 20000);
+        let res, data;
+        try {
+          res = await fetch(`${API_BASE_URL}/opd/checkin`, {
+            method: 'POST',
+            signal: controller.signal,
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${token}`
+            },
+            body: JSON.stringify(payload)
+          });
+          if (res.status === 401 || res.status === 403) {
+            setExpired(true);
+            setErrorMessage('Session expired or access denied. Sign in again and check the queue before retrying.');
+            return;
+          }
+          data = await res.json();
+        } finally {
+          clearTimeout(timer);
         }
 
         if (res.ok && data.success && data.item) {
@@ -400,7 +417,7 @@ export default function ReceptionDeskView({
       }
 
       if (created.length) {
-        setSuccessMessage(deduplicatedNotice ? `ℹ️ ${deduplicatedNotice}` : `✅ ${created.length} patient(s) checked in successfully!`);
+        setSuccessMessage(`Confirmed in queue: ${created.map(item => '#' + item.token_number).join(', ')}${deduplicatedNotice ? ' · Includes an existing visit.' : ''}`);
         if (setOpdQueue) {
           setOpdQueue(prev => {
             const existingIds = new Set(created.map(c => c.id));
@@ -475,7 +492,7 @@ export default function ReceptionDeskView({
   const completedPatients = useMemo(() => sortedTodayQueue.filter(p => p.status === 'COMPLETED'), [sortedTodayQueue]);
 
   return (
-    <div style={{ minHeight: '100vh', backgroundColor: '#f1f5f9', display: 'flex', flexDirection: 'column' }}>
+    <div className="reception-desk" style={{ minHeight: '100vh', backgroundColor: '#f1f5f9', display: 'flex', flexDirection: 'column' }}>
       
       {/* Top Front Desk Header */}
       <header style={{ backgroundColor: '#ffffff', borderBottom: '1px solid #cbd5e1', padding: '0.85rem 1.5rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
@@ -515,8 +532,11 @@ export default function ReceptionDeskView({
       {/* Main Content Workspace */}
       <div style={{ flex: 1, padding: '1.25rem', maxWidth: '1440px', width: '100%', margin: '0 auto', boxSizing: 'border-box' }}>
         
+        {needsLogin && <p role="alert" style={{ color: '#9f1239', fontWeight: 700 }}>
+          Session expired or access denied. Log out and sign in again before entering another visit.
+        </p>}
         {/* Top Summary Metrics Cards */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1rem', marginBottom: '1.25rem' }}>
+        <div className="desk-metrics" style={{ display: 'grid', gap: '1rem', marginBottom: '1.25rem' }}>
           <div style={{ backgroundColor: '#ffffff', borderRadius: '10px', padding: '1rem', border: '1px solid #e2e8f0', boxShadow: '0 1px 3px rgba(0,0,0,0.03)' }}>
             <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>Total Checked In Today</div>
             <div style={{ fontSize: '1.75rem', fontWeight: 800, color: '#0f766e', marginTop: '0.2rem' }}>{todayQueue.length}</div>
@@ -602,7 +622,7 @@ export default function ReceptionDeskView({
         </div>
 
         {/* Two-Column Grid: Left Check-in Form (55%), Right Live Queue (45%) */}
-        <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 0.95fr', gap: '1.25rem', alignItems: 'start' }}>
+        <div className="desk-columns">
           
           {/* ================= LEFT COLUMN: INTAKE & CHECK-IN FORM ================= */}
           <div style={{ backgroundColor: '#ffffff', borderRadius: '12px', border: '1px solid #e2e8f0', padding: '1.25rem', boxShadow: '0 2px 8px rgba(0,0,0,0.04)' }}>
@@ -612,23 +632,8 @@ export default function ReceptionDeskView({
                 <h3 style={{ margin: 0, fontSize: '1.15rem', color: '#0f766e', fontWeight: 800 }}>📋 Patient Intake & Check-In</h3>
                 <span style={{ fontSize: '0.78rem', color: '#64748b' }}>Enter walk-in patient information to send to Doctor's cabin</span>
               </div>
-              <span className="badge badge-info" style={{ backgroundColor: '#0f766e', color: '#fff' }}>Token #{nextTokenNumber}</span>
+              <span className="badge badge-info" style={{ backgroundColor: '#0f766e', color: '#fff' }}>Next ~#{nextTokenNumber}</span>
             </div>
-
-            {/* Notification messages */}
-            {successMessage && (
-              <div style={{ backgroundColor: '#ecfdf5', border: '1px solid #a7f3d0', padding: '0.75rem 1rem', borderRadius: '8px', color: '#065f46', fontSize: '0.85rem', fontWeight: 700, marginBottom: '1rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span>{successMessage}</span>
-                <button type="button" onClick={() => setSuccessMessage(null)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#065f46' }}>✕</button>
-              </div>
-            )}
-
-            {errorMessage && (
-              <div style={{ backgroundColor: '#fff1f2', border: '1px solid #fecdd3', padding: '0.75rem 1rem', borderRadius: '8px', color: '#9f1239', fontSize: '0.85rem', fontWeight: 700, marginBottom: '1rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span role="alert">{errorMessage}</span>
-                <button type="button" onClick={() => setErrorMessage(null)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#9f1239' }}>✕</button>
-              </div>
-            )}
 
             {/* Step 1: Instant Patient Search (Mobile or Name) */}
             <div style={{ marginBottom: '1.25rem' }}>
@@ -760,10 +765,14 @@ export default function ReceptionDeskView({
             </div>
 
             {/* Check-In Form */}
-            <form onSubmit={handleSubmitCheckin} autoComplete="off">
+            <form onSubmit={handleSubmitCheckin} onInvalidCapture={e => {
+              setSuccessMessage(null);
+              const field = e.target.parentElement.querySelector('label')?.textContent || 'Check-in';
+              setErrorMessage(`${field} — ${e.target.validationMessage}`);
+            }} autoComplete="off">
               
               {/* Demographics Grid */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: '0.75rem', marginBottom: '0.75rem' }}>
+              <div className="desk-identity" style={{ display: 'grid', gap: '0.75rem', marginBottom: '0.75rem' }}>
                 <div>
                   <label style={{ fontSize: '0.78rem', fontWeight: 700, color: '#334155' }}>Patient Full Name *</label>
                   <input
@@ -811,7 +820,7 @@ export default function ReceptionDeskView({
                 </div>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '0.75rem', marginBottom: '1rem' }}>
+              <div className="desk-details" style={{ display: 'grid', gap: '0.75rem', marginBottom: '1rem' }}>
                 <div>
                   <label style={{ fontSize: '0.78rem', fontWeight: 700, color: '#334155' }}>Age (Yrs) *</label>
                   <input
@@ -1106,13 +1115,34 @@ export default function ReceptionDeskView({
               {/* Submit Button */}
               <button
                 type="submit"
-                disabled={submitting}
+                disabled={submitting || needsLogin}
                 className="btn btn-primary"
-                style={{ width: '100%', padding: '0.75rem', fontSize: '1rem', fontWeight: 800, backgroundColor: '#0f766e', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '0.5rem' }}
+                style={{ width: '100%', padding: '0.75rem', whiteSpace: 'normal', fontSize: '1rem', fontWeight: 800, backgroundColor: '#0f766e', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '0.5rem' }}
               >
                 <span>🚀</span>
-                <span>{submitting ? 'Sending to Doctor...' : `Check In & Send to Doctor's Cabin (Token #${nextTokenNumber})`}</span>
+                <span>{needsLogin ? 'Sign in again to check in' : submitting ? 'Sending to Doctor...' : 'Check In & Send to Doctor'}</span>
               </button>
+              <div ref={feedback} className="desk-feedback" style={{ scrollMarginBlock: 16 }}>
+                {/* Notification messages */}
+                {successMessage && (
+                  <div style={{ backgroundColor: '#ecfdf5', border: '1px solid #a7f3d0', padding: '0.75rem 1rem', borderRadius: '8px', color: '#065f46', fontSize: '0.85rem', fontWeight: 700, marginBottom: '1rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span role="status">{successMessage}</span>
+                    <button type="button" onClick={() => setSuccessMessage(null)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#065f46' }}>✕</button>
+                  </div>
+                )}
+
+                {errorMessage && (
+                  <div style={{ backgroundColor: '#fff1f2', border: '1px solid #fecdd3', padding: '0.75rem 1rem', borderRadius: '8px', color: '#9f1239', fontSize: '0.85rem', fontWeight: 700, marginBottom: '1rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span role="alert">{errorMessage}</span>
+                    <button type="button" onClick={() => setErrorMessage(null)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#9f1239' }}>✕</button>
+                  </div>
+                )}
+
+                {needsLogin &&
+                  <button type="button" className="btn btn-secondary" onClick={handleLogout}>
+                    Return to sign-in (clears form)
+                  </button>}
+              </div>
             </form>
 
           </div>
